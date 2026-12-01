@@ -1,10 +1,28 @@
+# OS generated files
 .DS_Store
-node_modules/
-.npm-cache/
-source/client/dist/
-source/server/target/
-/source/server/atlas.properties
+
+# Logs
 *.log
+
+# Environment variables & secrets
 .env
 .env.*
 !.env.example
+source/server/atlas.properties
+
+# IDE specific files
+.idea/
+.vscode/
+
+# Node / npm / frontend artifacts
+node_modules/
+.npm-cache/
+source/client/dist/
+
+# Server data & Maven build output
+source/server/data/
+source/server/target/
+source/target/
+*.jar
+*.war
+*.ear
