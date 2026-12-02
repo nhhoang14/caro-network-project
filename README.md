@@ -82,13 +82,13 @@ React + TypeScript (Browser B) ──┘                       ├── RoomSer
 
 | Thành phần | Công nghệ | Vai trò |
 | --- | --- | --- |
-| Client | React 19, TypeScript, Vite 6, Inter Variable | Giao diện, WebSocket client, bot; font đóng gói local |
-| Server | Java 21, Spring Boot 3.5 | HTTP, WebSocket, quản lý phòng, đồng hồ |
-| Luật cờ | Java trên server; JavaScript ở client | Server kiểm tra thắng; client có bot luyện tập |
+| Client | React 19, TypeScript, Vite 6, Inter Variable | Giao diện, WebSocket client; font đóng gói local |
+| Server | Java 21, Spring Boot 3.5 | HTTP, WebSocket, TCP Socket, luật cờ, Bot AI, quản lý phòng, đồng hồ |
+| Luật cờ & Bot | Java trên server (`GameRules.java`) | Server kiểm tra thắng, kích thước bàn cờ và tính nước đi Bot |
 | Dữ liệu | RAM + MongoDB + browser storage | Phòng/chat trên RAM; tài khoản, phiên đăng nhập, hồ sơ và lịch sử online trong MongoDB; lịch sử đấu máy trên trình duyệt |
-| Kiểm thử | JUnit 5 | Luật cờ, quản lý phòng và giao thức sự kiện |
+| Kiểm thử | JUnit 5 | Luật cờ, bot AI, quản lý phòng và giao thức sự kiện |
 
-Backend duy nhất dùng Spring Boot; dữ liệu bền vững dùng MongoDB. JavaScript trong `source/shared/` chỉ chứa luật và bot chạy phía client, kèm kiểm thử Node.js độc lập.
+Backend duy nhất dùng Spring Boot quản lý toàn bộ luật chơi, kích thước bàn cờ và Caro Bot; dữ liệu bền vững dùng MongoDB.
 
 ## HTTP và giao thức WebSocket
 
@@ -144,7 +144,6 @@ caro-network-project/
     │       ├── components/      # Bàn cờ và các primitive giao diện
     │       ├── hooks/           # Vòng đời WebSocket/reconnect
     │       ├── services/        # HTTP API (xác thực)
-    │       ├── game/            # Trạng thái ván luyện tập
     │       ├── lib/             # Tiện ích browser storage
     │       ├── styles/          # Core, responsive, feature và theme
     │       ├── types.ts         # Model và giao thức client/server
@@ -152,18 +151,15 @@ caro-network-project/
     │       ├── ReplayPanel.tsx   # Phát lại từng nước
     │       ├── styles.css
     │       └── ios.css          # Lớp giao diện iOS, tab bar và bottom sheet
-    ├── server/
-    │   ├── pom.xml              # Maven và Spring Boot
-    │   ├── src/main/java/com/caroclub/
-    │   │   ├── CaroSocketHandler.java
-    │   │   ├── RoomService.java
-    │   │   ├── MongoHistoryStore.java
-    │   │   └── ...
-    │   ├── src/test/java/com/caroclub/
-    │   └── data/                # File JSON cũ; có thể nhập vào MongoDB
-    └── shared/
-        ├── game.mjs            # Luật cờ, bot
-        └── game.d.mts          # Kiểu cho TypeScript
+    └── server/
+        ├── pom.xml              # Maven và Spring Boot
+        ├── src/main/java/com/caroclub/
+        │   ├── CaroSocketHandler.java
+        │   ├── RoomService.java
+        │   ├── MongoHistoryStore.java
+        │   └── ...
+        ├── src/test/java/com/caroclub/
+        └── data/                # File JSON cũ; có thể nhập vào MongoDB
 ```
 
 ## Giới hạn demo

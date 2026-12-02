@@ -1,4 +1,4 @@
-import type { Stone } from "../../shared/game.mjs";
+export type Stone = "X" | "O" | null;
 
 export type Player = { id: string; name: string; online: boolean };
 export type Move = { index: number; symbol: "X" | "O" };
@@ -13,6 +13,8 @@ export type Message = {
 export type Room = {
   id: string;
   round: string;
+  size?: number;
+  bot?: boolean;
   board: Stone[];
   status: "waiting" | "playing" | "finished";
   turn: "X" | "O";
@@ -107,12 +109,14 @@ export type Dialog =
   | null;
 
 export type ClientCommand =
+  | { type: "practice"; name?: string }
   | { type: "create"; name: string; roomId?: string }
   | { type: "join"; name: string; roomId: string }
   | { type: "match"; name: string }
   | { type: "cancelMatch" }
   | { type: "spectate"; roomId: string }
   | { type: "move"; index: number }
+  | { type: "undo" }
   | { type: "chat"; text: string }
   | { type: "rename"; name: string }
   | { type: "invite"; targetUserId: string; name?: string }
@@ -136,6 +140,7 @@ export type ServerEvent =
       token: string;
       profileId?: string;
       profileToken?: string;
+      boardSize?: number;
       serverTime: number;
     }
   | {

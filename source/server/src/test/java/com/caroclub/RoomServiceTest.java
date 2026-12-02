@@ -338,4 +338,48 @@ class RoomServiceTest {
         send(challenger, "{\"type\":\"join\",\"name\":\"Challenger\",\"roomId\":\"" + roomId + "\"}");
         assertTrue(latest(challenger, "error").path("message").asText().contains("mất kết nối"));
     }
+
+    @Test void practiceRoomRunsBotOnServerSupportsUndoAndDoesNotPolluteLobbyOrHistory() throws Exception {
+        Client player = connect(null);
+        Client viewer = connect(null);
+        assertEquals(15, latest(player, "welcome").path("boardSize").asInt());
+
+        send(player, "{\"type\":\"practice\",\"name\":\"An\"}");
+        JsonNode room = latest(player, "room").path("room");
+        assertTrue(room.path("bot").asBoolean());
+        assertEquals(15, room.path("size").asInt());
+        assertEquals("playing", room.path("status").asText());
+        assertEquals(0, latest(viewer, "lobby").path("rooms").size());
+
+        send(player, "{\"type\":\"move\",\"index\":112}");
+        assertEquals("O", latest(player, "room").path("room").path("turn").asText());
+
+        clock.addAndGet(RoomService.BOT_MOVE_DELAY_MS + 1);
+        service.tick();
+        JsonNode afterBot = latest(player, "room").path("room");
+        assertEquals("X", afterBot.path("turn").asText());
+        assertEquals(2, afterBot.path("moves").size());
+
+        send(player, "{\"type\":\"undo\"}");
+        JsonNode afterUndo = latest(player, "room").path("room");
+        assertEquals(0, afterUndo.path("moves").size());
+        assertEquals("X", afterUndo.path("turn").asText());
+
+        send(player, "{\"type\":\"resign\"}");
+        JsonNode resigned = latest(player, "room").path("room");
+        assertEquals("finished", resigned.path("status").asText());
+        assertEquals("bot", resigned.path("winner").asText());
+        assertEquals(0, history.matches.size());
+
+        send(player, "{\"type\":\"rematch\"}");
+        JsonNode restarted = latest(player, "room").path("room");
+        assertEquals("playing", restarted.path("status").asText());
+        assertEquals(0, restarted.path("moves").size());
+
+        // Switching from practice directly to PvP room creation should succeed cleanly.
+        send(player, "{\"type\":\"create\",\"name\":\"An\"}");
+        JsonNode pvp = latest(player, "room").path("room");
+        assertFalse(pvp.path("bot").asBoolean());
+        assertEquals("waiting", pvp.path("status").asText());
+    }
 }

@@ -592,7 +592,7 @@
     padding: 12px 14px 12px 10px;
   }
   .board-coordinate-top {
-    grid-template-columns: 17px repeat(15, 1fr);
+    grid-template-columns: 17px repeat(var(--board-size, 15), 1fr);
     font-size: 8px;
     height: 18px;
   }

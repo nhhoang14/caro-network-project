@@ -646,7 +646,7 @@ h1 > span {
 }
 .board-coordinate-top {
   display: grid;
-  grid-template-columns: 19px repeat(15, 1fr);
+  grid-template-columns: 19px repeat(var(--board-size, 15), 1fr);
   font-size: 9px;
   color: #b1aebb;
   height: 21px;
@@ -658,7 +658,7 @@ h1 > span {
 }
 .board-coordinate-side {
   display: grid;
-  grid-template-rows: repeat(15, 1fr);
+  grid-template-rows: repeat(var(--board-size, 15), 1fr);
   width: 19px;
   flex-shrink: 0;
   align-items: center;
@@ -668,7 +668,7 @@ h1 > span {
 }
 .board {
   display: grid;
-  grid-template-columns: repeat(15, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--board-size, 15), minmax(0, 1fr));
   width: 100%;
   aspect-ratio: 1;
   background: #e8e4ed;

@@ -17,6 +17,8 @@ class CaroSocketHandlerTest {
     }
 
     @Test void inRoomAndReadOnlyCommandsDoNotRepeatTheEntryCheck() {
+        assertFalse(CaroSocketHandler.requiresAccount("practice"));
+        assertFalse(CaroSocketHandler.requiresAccount("undo"));
         assertFalse(CaroSocketHandler.requiresAccount("move"));
         assertFalse(CaroSocketHandler.requiresAccount("chat"));
         assertFalse(CaroSocketHandler.requiresAccount("leave"));

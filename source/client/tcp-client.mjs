@@ -18,6 +18,7 @@ let buffer = Buffer.alloc(0);
 let currentRoom = null;
 let myUserId = null;
 let myName = "Người chơi";
+let boardSize = 15;
 
 function send(payload) {
   const jsonStr = JSON.stringify(payload);
@@ -63,7 +64,10 @@ function handleMessage(msg) {
   if (msg.type === "welcome") {
     myUserId = msg.id;
     myName = msg.name || "Người chơi";
-    console.log(`[Chào mừng] Bạn đã đăng nhập thành công! ID: ${myUserId} | Tên: ${myName}`);
+    if (typeof msg.boardSize === "number" && msg.boardSize > 0) {
+      boardSize = msg.boardSize;
+    }
+    console.log(`[Chào mừng] Bạn đã đăng nhập thành công! ID: ${myUserId} | Tên: ${myName} | Bàn cờ: ${boardSize}x${boardSize}`);
     printHelp();
   } else if (msg.type === "renamed") {
     myName = msg.name;
@@ -113,15 +117,16 @@ function renderBoard(room) {
     }
   }
 
-  // Draw 15x15 board
+  // Draw dynamic board
+  const size = room.size || boardSize || 15;
   let header = "    ";
-  for (let c = 1; c <= 15; c++) header += String(c).padStart(2, "0") + " ";
+  for (let c = 1; c <= size; c++) header += String(c).padStart(2, "0") + " ";
   console.log(header);
 
-  for (let r = 0; r < 15; r++) {
+  for (let r = 0; r < size; r++) {
     let rowStr = String(r + 1).padStart(2, "0") + "  ";
-    for (let c = 0; c < 15; c++) {
-      const idx = r * 15 + c;
+    for (let c = 0; c < size; c++) {
+      const idx = r * size + c;
       const cell = room.board[idx];
       rowStr += (cell ? " " + cell : " ·") + " ";
     }
@@ -134,6 +139,8 @@ function printHelp() {
   console.log(`
 DANH SÁCH LỆNH CONSOLE TCP:
   name <tên>          : Đổi tên hiển thị
+  practice            : Đấu luyện tập với Caro Bot
+  undo                : Đi lại nước cờ (khi đấu với Bot)
   match               : Tìm trận ngẫu nhiên
   cancel              : Hủy tìm trận
   create              : Tự tạo phòng riêng
@@ -175,6 +182,10 @@ rl.on("line", (line) => {
     const newName = parts.slice(1).join(" ");
     if (newName) send({ type: "rename", name: newName });
     else console.log("Cú pháp: name <tên>");
+  } else if (cmd === "practice") {
+    send({ type: "practice", name: myName });
+  } else if (cmd === "undo") {
+    send({ type: "undo" });
   } else if (cmd === "match") {
     send({ type: "match", name: myName });
   } else if (cmd === "cancel") {
@@ -223,13 +234,14 @@ rl.on("line", (line) => {
 });
 
 function handleMoveCommand(rowStr, colStr) {
+  const size = currentRoom?.size || boardSize || 15;
   const row = Number(rowStr);
   const col = Number(colStr);
-  if (isNaN(row) || isNaN(col) || row < 1 || row > 15 || col < 1 || col > 15) {
-    console.log("Tọa độ không hợp lệ! Hàng và Cột từ 1 đến 15 (ví dụ: 8 8).");
+  if (isNaN(row) || isNaN(col) || row < 1 || row > size || col < 1 || col > size) {
+    console.log(`Tọa độ không hợp lệ! Hàng và Cột từ 1 đến ${size} (ví dụ: 8 8).`);
     return;
   }
-  const index = (row - 1) * 15 + (col - 1);
+  const index = (row - 1) * size + (col - 1);
   send({ type: "move", index });
 }
 

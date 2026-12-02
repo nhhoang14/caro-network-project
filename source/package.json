@@ -11,8 +11,7 @@
     "build": "tsc --noEmit -p client/tsconfig.json && vite build --config client/vite.config.ts",
     "start": "npm run build && mvn -f server/pom.xml spring-boot:run",
     "check": "npm run build && npm test",
-    "test": "npm run test:shared && mvn -f server/pom.xml test",
-    "test:shared": "node --test shared/*.test.mjs",
+    "test": "mvn -f server/pom.xml test",
     "tcp": "node client/tcp-client.mjs"
   },
   "dependencies": {

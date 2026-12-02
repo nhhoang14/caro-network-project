@@ -24,7 +24,8 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class RoomService {
-    public static final long TURN_MS = 15_000, RECONNECT_MS = 30_000, DRAW_OFFER_COOLDOWN_MS = 10_000;
+    public static final long TURN_MS = 15_000, RECONNECT_MS = 30_000, DRAW_OFFER_COOLDOWN_MS = 10_000,
+            BOT_MOVE_DELAY_MS = 350;
     private final HistoryStore history;
     private final LongSupplier clock;
     private final SecureRandom random = new SecureRandom();
@@ -68,12 +69,13 @@ public class RoomService {
 
     static final class Room {
         String id, round = UUID.randomUUID().toString(), turn = "X", status = "waiting", winner, reason;
+        boolean bot;
         List<User> players = new ArrayList<>();
         Set<User> spectators = new LinkedHashSet<>();
-        List<String> board = new ArrayList<>(Collections.nCopies(225, null));
+        List<String> board = GameRules.emptyBoard();
         List<MatchRecord.Move> moves = new ArrayList<>();
         List<Integer> line = List.of();
-        Long deadline, remaining;
+        Long deadline, remaining, botMoveAt;
         List<Map<String, Object>> messages = new ArrayList<>();
         Set<String> rematch = new LinkedHashSet<>();
         String drawOfferedBy;
@@ -128,10 +130,11 @@ public class RoomService {
         }
         user.accountProfileId = accountProfileId;
         send.accept(map("type", "welcome", "id", user.id, "name", user.name, "token", user.token, "serverTime", now(),
-                "profileToken", user.profile.token(), "profileId", user.profile.profile().id));
+                "profileToken", user.profile.token(), "profileId", user.profile.profile().id,
+                "boardSize", GameRules.SIZE));
         Room room = rooms.get(user.roomId);
         if (room != null) {
-            if ("player".equals(user.role) && "playing".equals(room.status)
+            if (!room.bot && "player".equals(user.role) && "playing".equals(room.status)
                     && room.players.stream().allMatch(User::online)) {
                 room.deadline = now() + (room.remaining == null ? TURN_MS : room.remaining);
                 room.remaining = null;
@@ -179,6 +182,7 @@ public class RoomService {
 
     private void lobby() {
         List<Map<String, Object>> list = rooms.values().stream()
+                .filter(r -> !r.bot)
                 .filter(r -> !r.players.isEmpty())
                 .filter(r -> !"finished".equals(r.status))
                 .filter(r -> !"waiting".equals(r.status) || r.players.stream().allMatch(User::online))
@@ -191,10 +195,9 @@ public class RoomService {
                     String status = "idle";
                     if (u.roomId != null) {
                         Room r = rooms.get(u.roomId);
-                        if (r != null && "playing".equals(r.status))
-                            status = "playing";
-                        else if (r != null)
-                            status = "waiting";
+                        if (r != null && !r.bot) {
+                            status = "playing".equals(r.status) ? "playing" : "waiting";
+                        }
                     } else if (queue.contains(u)) {
                         status = "matching";
                     }
@@ -216,38 +219,58 @@ public class RoomService {
     private void reset(Room room) {
         room.round = UUID.randomUUID().toString();
         room.finalPlayers = null;
-        room.board = new ArrayList<>(Collections.nCopies(225, null));
+        room.board = GameRules.emptyBoard();
         room.moves = new ArrayList<>();
         room.winner = null;
         room.line = List.of();
         room.reason = null;
         room.turn = "X";
         room.status = "playing";
-        room.deadline = now() + TURN_MS;
+        room.deadline = room.bot ? null : now() + TURN_MS;
         room.remaining = null;
+        room.botMoveAt = null;
         room.rematch.clear();
         room.drawOfferedBy = null;
         room.players.forEach(player -> player.lastDrawOffer = -1);
     }
 
     private void finish(Room room, String winner, String reason, List<Integer> line) {
-        room.finalPlayers = room.players.stream().map(p -> map("id", p.id, "name", p.name, "online", p.online()))
-                .toList();
+        List<Map<String, Object>> players = new ArrayList<>(room.players.stream()
+                .map(p -> map("id", p.id, "name", p.name, "online", p.online())).toList());
+        if (room.bot) {
+            players.add(map("id", "bot", "name", "Caro Bot", "online", true));
+        }
+        room.finalPlayers = players;
         room.status = "finished";
         room.winner = winner;
         room.reason = reason;
         room.line = line;
         room.deadline = null;
         room.remaining = null;
+        room.botMoveAt = null;
         room.drawOfferedBy = null;
-        if (room.players.size() == 2) {
+        if (!room.bot && room.players.size() == 2) {
             String winnerProfile = room.players.stream().filter(p -> p.id.equals(winner)).findFirst()
                     .map(p -> p.profile.profile().id).orElse(null);
-            List<MatchRecord.Player> players = room.players.stream()
+            List<MatchRecord.Player> recordPlayers = room.players.stream()
                     .map(p -> new MatchRecord.Player(p.profile.profile().id, p.name)).toList();
-            history.record(new MatchRecord(room.round, room.id, players, winnerProfile, reason, List.copyOf(room.moves),
-                    now()));
+            history.record(new MatchRecord(room.round, room.id, recordPlayers, winnerProfile, reason,
+                    List.copyOf(room.moves), now()));
             allStats();
+        }
+    }
+
+    private boolean inPvpRoom(User user) {
+        Room room = rooms.get(user.roomId);
+        return room != null && !room.bot;
+    }
+
+    private void clearBotRoom(User user) {
+        Room room = rooms.get(user.roomId);
+        if (room != null && room.bot) {
+            rooms.remove(room.id);
+            user.roomId = null;
+            user.role = null;
         }
     }
 
@@ -301,7 +324,7 @@ public class RoomService {
             lobby();
             return;
         }
-        if ("playing".equals(room.status)) {
+        if ("playing".equals(room.status) && !room.bot) {
             String other = room.players.stream().filter(p -> !p.id.equals(user.id)).findFirst().map(p -> p.id)
                     .orElse(null);
             finish(room, other, "leave", List.of());
@@ -365,6 +388,37 @@ public class RoomService {
             allStats();
             return;
         }
+        if (type.equals("practice")) {
+            if (inPvpRoom(user)) {
+                error(user, "Hãy rời phòng hiện tại trước.");
+                return;
+            }
+            if (queue.remove(user)) {
+                send(user, map("type", "matchmaking", "waiting", false));
+            }
+            String newName = name(data);
+            if (!newName.isEmpty()) {
+                user.name = newName;
+                history.rename(user.profile, newName);
+            }
+            Room existing = rooms.get(user.roomId);
+            if (existing != null && existing.bot) {
+                reset(existing);
+                broadcast(existing);
+                lobby();
+                return;
+            }
+            Room room = createRoom(user);
+            if (room == null) {
+                error(user, "Đã đạt giới hạn 100 phòng.");
+                return;
+            }
+            room.bot = true;
+            reset(room);
+            broadcast(room);
+            lobby();
+            return;
+        }
         if (type.equals("invite")) {
             String targetId = string(data, "targetUserId");
             User target = users().stream().filter(u -> u.online() && u.id.equals(targetId)).findFirst()
@@ -377,11 +431,11 @@ public class RoomService {
                 error(user, "Không thể tự mời bản thân.");
                 return;
             }
-            if (target.roomId != null || queue.contains(target)) {
+            if (inPvpRoom(target) || queue.contains(target)) {
                 error(user, "Người chơi này đang bận.");
                 return;
             }
-            if (user.roomId != null || queue.contains(user)) {
+            if (inPvpRoom(user) || queue.contains(user)) {
                 error(user, "Bạn đang trong phòng hoặc đang tìm trận.");
                 return;
             }
@@ -422,10 +476,12 @@ public class RoomService {
                 error(user, "Người mời đã ngoại tuyến.");
                 return;
             }
-            if (inv.from.roomId != null || user.roomId != null) {
+            if (inPvpRoom(inv.from) || inPvpRoom(user)) {
                 error(user, "Một trong hai người đang bận.");
                 return;
             }
+            clearBotRoom(inv.from);
+            clearBotRoom(user);
 
             // Người thách đấu nhận O (đi sau), người bị thách đấu nhận X (đi trước)
             Room room = createRoom(user);
@@ -445,10 +501,11 @@ public class RoomService {
             return;
         }
         if (type.equals("match")) {
-            if (user.roomId != null) {
+            if (inPvpRoom(user)) {
                 error(user, "Hãy rời phòng hiện tại trước.");
                 return;
             }
+            clearBotRoom(user);
             String name = name(data);
             if (name.isEmpty())
                 name = user.name;
@@ -481,12 +538,12 @@ public class RoomService {
             return;
         }
         if (type.equals("spectate")) {
-            if (user.roomId != null || queue.contains(user)) {
+            if (inPvpRoom(user) || queue.contains(user)) {
                 error(user, "Hãy rời phòng hoặc hủy tìm trận trước.");
                 return;
             }
             Room room = rooms.get(string(data, "roomId").trim().toUpperCase());
-            if (room == null || room.players.isEmpty()) {
+            if (room == null || room.bot || room.players.isEmpty()) {
                 error(user, "Không tìm thấy phòng để xem.");
                 return;
             }
@@ -494,6 +551,7 @@ public class RoomService {
                 error(user, "Ván đấu đã kết thúc và không còn phát trực tiếp.");
                 return;
             }
+            clearBotRoom(user);
             user.roomId = room.id;
             user.role = "spectator";
             room.spectators.add(user);
@@ -502,7 +560,7 @@ public class RoomService {
             return;
         }
         if (type.equals("create") || type.equals("join")) {
-            if (user.roomId != null || queue.contains(user)) {
+            if (inPvpRoom(user) || queue.contains(user)) {
                 error(user, "Hãy rời phòng hoặc hủy tìm trận trước.");
                 return;
             }
@@ -517,6 +575,7 @@ public class RoomService {
             history.rename(user.profile, name);
             Room room;
             if (type.equals("create")) {
+                clearBotRoom(user);
                 room = createRoom(user);
                 if (room == null) {
                     error(user, "Đã đạt giới hạn 100 phòng.");
@@ -524,7 +583,7 @@ public class RoomService {
                 }
             } else {
                 room = rooms.get(string(data, "roomId").trim().toUpperCase());
-                if (room == null) {
+                if (room == null || room.bot) {
                     error(user, "Không tìm thấy phòng. Hãy kiểm tra lại mã.");
                     return;
                 }
@@ -540,6 +599,7 @@ public class RoomService {
                     error(user, "Không thể chơi với cùng một tài khoản.");
                     return;
                 }
+                clearBotRoom(user);
                 joinRoom(user, room);
             }
             broadcast(room);
@@ -579,7 +639,7 @@ public class RoomService {
             }
             JsonNode indexNode = data.path("index");
             int index = indexNode.isIntegralNumber() ? indexNode.asInt(-1) : -1;
-            if (index < 0 || index >= 225 || room.board.get(index) != null) {
+            if (index < 0 || index >= GameRules.CELL_COUNT || room.board.get(index) != null) {
                 error(user, "Ô cờ không hợp lệ.");
                 return;
             }
@@ -590,14 +650,17 @@ public class RoomService {
             List<Integer> line = GameRules.winningLine(room.board, index, symbol);
             if (!line.isEmpty())
                 finish(room, user.id, "five", line);
-            else if (room.moves.size() == 225)
+            else if (room.moves.size() == GameRules.CELL_COUNT)
                 finish(room, null, "draw", List.of());
-            else {
+            else if (room.bot) {
+                room.turn = "O";
+                room.botMoveAt = now() + BOT_MOVE_DELAY_MS;
+            } else {
                 room.turn = symbol.equals("X") ? "O" : "X";
                 room.deadline = now() + TURN_MS;
             }
             broadcast(room);
-            if ("finished".equals(room.status))
+            if ("finished".equals(room.status) && !room.bot)
                 lobby();
             if (cancelledDrawRequester != null) {
                 room.players.stream().filter(p -> p.id.equals(cancelledDrawRequester)).findFirst()
@@ -606,6 +669,24 @@ public class RoomService {
                                         ? "Đề nghị hòa đã được hủy vì bạn tiếp tục đi cờ."
                                         : user.name + " đã từ chối đề nghị hòa bằng cách tiếp tục đi cờ.")));
             }
+        } else if (type.equals("undo")) {
+            if (!room.bot) {
+                error(user, "Chỉ hỗ trợ đi lại khi đấu với máy.");
+                return;
+            }
+            if (!"playing".equals(room.status) || room.moves.isEmpty())
+                return;
+            int removeCount = "O".equals(room.moves.getLast().symbol()) && room.moves.size() >= 2 ? 2 : 1;
+            for (int i = 0; i < removeCount; i++) {
+                room.moves.removeLast();
+            }
+            room.board = GameRules.emptyBoard();
+            for (MatchRecord.Move move : room.moves) {
+                room.board.set(move.index(), move.symbol());
+            }
+            room.turn = "X";
+            room.botMoveAt = null;
+            broadcast(room);
         } else if (type.equals("chat")) {
             String content = string(data, "text").trim();
             if (content.length() > 300)
@@ -623,6 +704,10 @@ public class RoomService {
                 room.messages.removeFirst();
             broadcast(room);
         } else if (type.equals("drawOffer")) {
+            if (room.bot) {
+                error(user, "Không thể xin hòa khi đấu với máy.");
+                return;
+            }
             if (!"playing".equals(room.status)) {
                 error(user, "Ván đấu chưa bắt đầu hoặc đã kết thúc.");
                 return;
@@ -674,11 +759,13 @@ public class RoomService {
         } else if (type.equals("resign")) {
             if (!"playing".equals(room.status))
                 return;
-            String other = room.players.stream().filter(p -> !p.id.equals(user.id)).findFirst().map(p -> p.id)
-                    .orElse(null);
+            String other = room.bot ? "bot"
+                    : room.players.stream().filter(p -> !p.id.equals(user.id)).findFirst().map(p -> p.id)
+                            .orElse(null);
             finish(room, other, "resign", List.of());
             broadcast(room);
-            lobby();
+            if (!room.bot)
+                lobby();
         } else if (type.equals("rematchDecline")) {
             if (!"finished".equals(room.status))
                 return;
@@ -695,6 +782,11 @@ public class RoomService {
         } else if (type.equals("rematch")) {
             if (!"finished".equals(room.status))
                 return;
+            if (room.bot) {
+                reset(room);
+                broadcast(room);
+                return;
+            }
             if (room.players.size() < 2) {
                 error(user, "Đối thủ đã rời phòng. Hãy tạo phòng mới.");
                 return;
@@ -720,7 +812,8 @@ public class RoomService {
         invitations.values().removeIf(inv -> inv.from.id.equals(user.id) || inv.to.id.equals(user.id));
         Room room = rooms.get(user.roomId);
         if (room != null) {
-            if ("player".equals(user.role) && "playing".equals(room.status) && room.remaining == null) {
+            if (!room.bot && "player".equals(user.role) && "playing".equals(room.status)
+                    && room.remaining == null && room.deadline != null) {
                 room.remaining = Math.max(0, room.deadline - now());
                 room.deadline = null;
             }
@@ -742,7 +835,25 @@ public class RoomService {
             }
         }
         for (Room room : new ArrayList<>(rooms.values())) {
-            if ("playing".equals(room.status) && room.remaining == null && room.deadline != null
+            if (room.bot && "playing".equals(room.status) && "O".equals(room.turn)
+                    && room.botMoveAt != null && now() >= room.botMoveAt) {
+                room.botMoveAt = null;
+                int botIndex = GameRules.chooseBotMove(room.board, "O");
+                if (botIndex >= 0 && botIndex < GameRules.CELL_COUNT && room.board.get(botIndex) == null) {
+                    room.board.set(botIndex, "O");
+                    room.moves.add(new MatchRecord.Move(botIndex, "O"));
+                    List<Integer> line = GameRules.winningLine(room.board, botIndex, "O");
+                    if (!line.isEmpty())
+                        finish(room, "bot", "five", line);
+                    else if (room.moves.size() == GameRules.CELL_COUNT)
+                        finish(room, null, "draw", List.of());
+                    else
+                        room.turn = "X";
+                }
+                broadcast(room);
+                continue;
+            }
+            if (!room.bot && "playing".equals(room.status) && room.remaining == null && room.deadline != null
                     && now() >= room.deadline) {
                 if (room.moves.isEmpty()) {
                     finish(room, null, "timeout", List.of());

@@ -9,20 +9,13 @@ import OnlinePanel from "./OnlinePanel";
 import ReplayPanel, { type Replay } from "./ReplayPanel";
 import GameCard from "./components/GameCard";
 import { Icon, Mark } from "./components/GamePrimitives";
-import { applyLocalMove, createPracticeRoom } from "./game/practice";
 import { useCaroSocket } from "./hooks/useCaroSocket";
 import { loadStored, saveStored } from "./lib/storage";
 import { authenticate, endSession, getCurrentAccount } from "./services/authApi";
 import type { Account, Dialog, HistoryItem, Room } from "./types";
-import {
-  chooseBotMove,
-  emptyBoard,
-  SIZE,
-} from "../../shared/game.mjs";
 
 export default function App() {
   const [name, setName] = useState("Khách");
-  const [local, setLocal] = useState<Room>(() => createPracticeRoom("Khách"));
   const [account, setAccount] = useState<Account | null>(null);
   const [accountChecked, setAccountChecked] = useState(false);
   const [playMode, setPlayMode] = useState<"practice" | "online">(() =>
@@ -57,6 +50,7 @@ export default function App() {
   const chatEnd = useRef<HTMLDivElement>(null);
   const recorded = useRef(new Set<string>());
   const roomEntryPending = useRef(false);
+  const practiceRequested = useRef(false);
   const {
     onlineRoom,
     userId,
@@ -69,6 +63,7 @@ export default function App() {
     serverHistory,
     leaderboard,
     profileId,
+    boardSize,
     clockOffset,
     invitation,
     setInvitation,
@@ -80,15 +75,37 @@ export default function App() {
   } = useCaroSocket(setToast);
 
   useEffect(() => {
-    if (roomEntryPending.current && onlineRoom) {
+    if (roomEntryPending.current && onlineRoom && !onlineRoom.bot) {
       roomEntryPending.current = false;
       setDialog(null);
     }
   }, [onlineRoom]);
 
-  const room = onlineRoom || local;
-  const isOnline = Boolean(onlineRoom);
-  const me = isOnline ? userId : "you";
+  const fallbackRoom: Room = {
+    id: "practice",
+    round: "pending",
+    size: boardSize,
+    bot: true,
+    board: Array(boardSize * boardSize).fill(null),
+    status: "playing",
+    turn: "X",
+    players: [
+      { id: userId || "you", name: name || "Bạn", online: connection === "online" },
+      { id: "bot", name: "Caro Bot", online: true },
+    ],
+    moves: [],
+    winner: null,
+    line: [],
+    reason: null,
+    deadline: null,
+    remaining: null,
+    messages: [],
+    rematch: [],
+  };
+  const room = onlineRoom || fallbackRoom;
+  const isOnline = Boolean(onlineRoom && !onlineRoom.bot);
+  const activeSize = room.size || boardSize || 15;
+  const me = onlineRoom ? userId : userId || "you";
   const myIndex = room.players.findIndex((p) => p.id === me);
   const isSpectator = isOnline && myIndex === -1;
   const mySymbol = myIndex === 1 ? "O" : "X";
@@ -97,7 +114,7 @@ export default function App() {
     room.status === "playing" &&
     room.players.some((p) => !p.online);
   const myTurn = !isSpectator && room.status === "playing" && room.turn === mySymbol && !paused;
-  const canMove = myTurn && (!isOnline || connection === "online");
+  const canMove = myTurn && connection === "online" && Boolean(onlineRoom);
   const opponent = room.players.find((p) => p.id !== me);
   const remaining = room.deadline
     ? Math.max(0, Math.ceil((room.deadline - now - clockOffset) / 1000))
@@ -117,7 +134,6 @@ export default function App() {
         if (active && current) {
           setAccount(current);
           setName(current.name);
-          setLocal(createPracticeRoom(current.name));
           try {
             const saved = localStorage.getItem("caro-history-" + current.id);
             if (saved) setHistory(JSON.parse(saved));
@@ -125,7 +141,6 @@ export default function App() {
         } else if (active) {
           setAccount(null);
           setName("Khách");
-          setLocal(createPracticeRoom("Khách"));
           setHistory([]);
         }
       })
@@ -133,7 +148,6 @@ export default function App() {
         if (active) {
           setAccount(null);
           setName("Khách");
-          setLocal(createPracticeRoom("Khách"));
           setHistory([]);
         }
       })
@@ -152,7 +166,6 @@ export default function App() {
       setAccount(next);
       setName(next.name);
       recorded.current.clear();
-      setLocal(createPracticeRoom(next.name));
       try {
         const saved = localStorage.getItem("caro-history-" + next.id);
         if (saved) setHistory(JSON.parse(saved));
@@ -177,12 +190,11 @@ export default function App() {
     setAuthBusy(true);
     setAuthError("");
     try {
-      if (isOnline) send({ type: "leave" });
+      if (onlineRoom) send({ type: "leave" });
       await endSession();
       setAccount(null);
       setName("Khách");
       recorded.current.clear();
-      setLocal(createPracticeRoom("Khách"));
       setHistory([]);
       try {
         localStorage.removeItem("caro-name");
@@ -236,28 +248,23 @@ export default function App() {
     saveStored("caro-sound", sound);
   }, [sound]);
   useEffect(() => {
-    if (onlineRoom) setPlayMode("online");
+    if (onlineRoom) {
+      setPlayMode(onlineRoom.bot ? "practice" : "online");
+    }
   }, [onlineRoom]);
   useEffect(() => {
     const container = chatEnd.current?.parentElement;
     container?.scrollTo({ top: container.scrollHeight, behavior: "smooth" });
   }, [room.messages.length]);
   useEffect(() => {
-    if (isOnline || local.status !== "playing" || local.turn !== "O") return;
-    const timer = setTimeout(() => {
-      setLocal((current) => {
-        if (current.status !== "playing" || current.turn !== "O")
-          return current;
-        return applyLocalMove(
-          current,
-          chooseBotMove([...current.board]),
-          "O",
-          "bot",
-        );
-      });
-    }, 480);
-    return () => clearTimeout(timer);
-  }, [local, isOnline]);
+    if (onlineRoom || playMode !== "practice" || connection !== "online") {
+      practiceRequested.current = false;
+      return;
+    }
+    if (practiceRequested.current) return;
+    practiceRequested.current = true;
+    send({ type: "practice", name: name.trim() || undefined });
+  }, [onlineRoom, playMode, connection, name, send]);
   useEffect(() => {
     if (room.status !== "finished" || isSpectator) return;
     const id = `${room.round}-${me}`;
@@ -320,10 +327,14 @@ export default function App() {
   }, [dialog]);
 
   function move(index: number) {
-    if (!canMove || room.board[index]) return;
+    if (room.board[index]) return;
+    if (connection !== "online" || !onlineRoom) {
+      notify("Đang kết nối server, vui lòng thử lại sau ít giây.");
+      return;
+    }
+    if (!canMove) return;
     beep();
-    if (isOnline) send({ type: "move", index });
-    else setLocal((current) => applyLocalMove(current, index, "X", "you"));
+    send({ type: "move", index });
   }
   function enterRoom(roomId?: string) {
     if (!account) {
@@ -351,12 +362,12 @@ export default function App() {
   }
   function newPractice() {
     recorded.current.clear();
-    setLocal(createPracticeRoom(name));
+    send({ type: "practice", name: name.trim() || undefined });
   }
   function startPractice() {
     if (isOnline && !send({ type: "leave" })) return;
-    newPractice();
     setPlayMode("practice");
+    newPractice();
     setDialog(null);
   }
   function choosePractice() {
@@ -375,6 +386,7 @@ export default function App() {
       setDialog("auth");
       return;
     }
+    if (onlineRoom?.bot) send({ type: "leave" });
     setPlayMode("online");
     setDialog(null);
   }
@@ -386,6 +398,7 @@ export default function App() {
       setDialog("auth");
       return;
     }
+    if (onlineRoom?.bot) send({ type: "leave" });
     setPlayMode("online");
     setDialog("rooms");
   }
@@ -404,20 +417,12 @@ export default function App() {
     }
   }
   function openReplay(replay: Replay) {
-    setReplaySource(replay);
+    setReplaySource({ ...replay, size: replay.size || boardSize });
     setDialog("replay");
   }
   function undo() {
-    if (isOnline || !local.moves.length || local.status === "finished") return;
-    const moves = local.moves.slice(
-      0,
-      local.moves.at(-1)?.symbol === "O" ? -2 : -1,
-    );
-    const board = emptyBoard();
-    moves.forEach((m) => {
-      board[m.index] = m.symbol;
-    });
-    setLocal({ ...local, moves, board, turn: "X" });
+    if (isOnline || !onlineRoom?.bot || !room.moves.length || room.status === "finished") return;
+    send({ type: "undo" });
   }
   function submitChat(event: FormEvent) {
     event.preventDefault();
@@ -430,14 +435,14 @@ export default function App() {
     const delta: Record<string, number> = {
       ArrowLeft: -1,
       ArrowRight: 1,
-      ArrowUp: -SIZE,
-      ArrowDown: SIZE,
+      ArrowUp: -activeSize,
+      ArrowDown: activeSize,
     };
     if (event.key in delta) {
       event.preventDefault();
       const next = Math.max(
         0,
-        Math.min(SIZE * SIZE - 1, index + delta[event.key]),
+        Math.min(activeSize * activeSize - 1, index + delta[event.key]),
       );
       document
         .querySelector<HTMLButtonElement>(`[data-cell="${next}"]`)
@@ -654,7 +659,7 @@ export default function App() {
               onBoardKeyDown={boardKeyboard}
               onPlayAgain={() => isOnline ? send({ type: "rematch" }) : newPractice()}
               onDeclineRematch={() => send({ type: "rematchDecline" })}
-              onReplay={() => openReplay({ id: room.round, players: room.players, moves: room.moves, reason: room.reason })}
+              onReplay={() => openReplay({ id: room.round, size: activeSize, players: room.players, moves: room.moves, reason: room.reason })}
               onUndo={undo}
               onToggleSound={() => setSound(!sound)}
               onResign={() => setDialog("resign")}
@@ -1246,7 +1251,7 @@ export default function App() {
                 )}
               </>
             )}
-            {dialog === "replay" && replaySource && <ReplayPanel replay={replaySource} />}
+            {dialog === "replay" && replaySource && <ReplayPanel replay={replaySource} boardSize={boardSize} />}
             {dialog === "rules" && (
               <>
                 <p className="modal-description">
@@ -1256,7 +1261,7 @@ export default function App() {
                   <li>
                     <strong>X đi trước, O đi sau.</strong>
                     <p>
-                      Luân phiên đặt một quân vào ô trống trên bàn cờ 15 × 15.
+                      Luân phiên đặt một quân vào ô trống trên bàn cờ {boardSize} × {boardSize}.
                     </p>
                   </li>
                   <li>
@@ -1320,14 +1325,7 @@ export default function App() {
                     onClick={() => {
                       if (dialog === "practice") { startPractice(); return; }
                       if (dialog === "leave") send({ type: "leave" });
-                      else if (isOnline) send({ type: "resign" });
-                      else
-                        setLocal((current) => ({
-                          ...current,
-                          status: "finished",
-                          winner: "bot",
-                          reason: "resign",
-                        }));
+                      else send({ type: "resign" });
                       setDialog(null);
                     }}
                   >

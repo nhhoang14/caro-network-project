@@ -5,7 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Maps in-memory room state to the stable WebSocket response shape. */
+/** Maps in-memory room state to the stable WebSocket and TCP response shape. */
 final class RoomViewFactory {
     private RoomViewFactory() {}
 
@@ -18,14 +18,20 @@ final class RoomViewFactory {
     }
 
     static Map<String, Object> snapshot(RoomService.Room room, long serverTime) {
-        List<Map<String, Object>> players = room.finalPlayers != null
-                ? room.finalPlayers
-                : room.players.stream()
-                        .map(player -> map("id", player.id, "name", player.name, "online", player.online()))
-                        .toList();
-        return map("id", room.id, "round", room.round, "board", room.board, "status", room.status,
-                "turn", room.turn, "players", players, "moves", room.moves, "winner", room.winner,
-                "line", room.line, "reason", room.reason,
+        List<Map<String, Object>> players;
+        if (room.finalPlayers != null) {
+            players = room.finalPlayers;
+        } else {
+            players = new ArrayList<>(room.players.stream()
+                    .map(player -> map("id", player.id, "name", player.name, "online", player.online()))
+                    .toList());
+            if (room.bot) {
+                players.add(map("id", "bot", "name", "Caro Bot", "online", true));
+            }
+        }
+        return map("id", room.id, "round", room.round, "size", GameRules.SIZE, "bot", room.bot,
+                "board", room.board, "status", room.status, "turn", room.turn, "players", players,
+                "moves", room.moves, "winner", room.winner, "line", room.line, "reason", room.reason,
                 "deadline", room.remaining != null ? null : room.deadline, "remaining", room.remaining,
                 "messages", room.messages, "rematch", new ArrayList<>(room.rematch),
                 "drawOfferedBy", room.drawOfferedBy,

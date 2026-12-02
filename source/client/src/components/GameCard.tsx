@@ -1,5 +1,4 @@
-import type { KeyboardEvent } from "react";
-import { SIZE } from "../../../shared/game.mjs";
+import type { CSSProperties, KeyboardEvent } from "react";
 import type { Room } from "../types";
 import { Icon, Mark } from "./GamePrimitives";
 
@@ -29,7 +28,19 @@ type GameCardProps = {
   onLeave?: () => void;
 };
 
-const STAR_CELLS = new Set([48, 56, 112, 168, 176]);
+function computeStarCells(size: number) {
+  const center = Math.floor((size * size) / 2);
+  if (size < 9) return new Set([center]);
+  const edge = size >= 13 ? 3 : 2;
+  const far = size - 1 - edge;
+  return new Set([
+    edge * size + edge,
+    edge * size + far,
+    center,
+    far * size + edge,
+    far * size + far,
+  ]);
+}
 
 export default function GameCard({
   room,
@@ -56,6 +67,9 @@ export default function GameCard({
   onDrawOffer,
   onLeave,
 }: GameCardProps) {
+  const size = room.size || Math.round(Math.sqrt(room.board.length)) || 15;
+  const centerCell = Math.floor((size * size) / 2);
+  const starCells = computeStarCells(size);
   const lastMove = room.moves.at(-1)?.index;
   const rematchRequested = room.rematch.includes(me);
   const rematchRequester = room.rematch.length === 1 ? room.rematch[0] : null;
@@ -154,29 +168,29 @@ export default function GameCard({
         </span>
       </div>
 
-      <div className="board-area">
+      <div className="board-area" style={{ "--board-size": size } as CSSProperties}>
         <div className="board-coordinate-top">
           <span />
-          {Array.from({ length: SIZE }, (_, index) => <span key={index}>{String.fromCharCode(65 + index)}</span>)}
+          {Array.from({ length: size }, (_, index) => <span key={index}>{String.fromCharCode(65 + index)}</span>)}
         </div>
         <div className="board-with-labels">
           <div className="board-coordinate-side">
-            {Array.from({ length: SIZE }, (_, index) => <span key={index}>{index + 1}</span>)}
+            {Array.from({ length: size }, (_, index) => <span key={index}>{index + 1}</span>)}
           </div>
-          <div className={`board ${canMove ? "playable" : ""}`} role="group" aria-label="Bàn cờ 15 hàng, 15 cột. Dùng phím mũi tên để di chuyển, Enter để đánh.">
+          <div className={`board ${canMove ? "playable" : ""}`} role="group" aria-label={`Bàn cờ ${size} hàng, ${size} cột. Dùng phím mũi tên để di chuyển, Enter để đánh.`}>
             {room.board.map((stone, index) => (
               <button
                 key={index}
                 data-cell={index}
-                tabIndex={index === (lastMove ?? 112) ? 0 : -1}
-                aria-label={`${String.fromCharCode(65 + (index % SIZE))}${Math.floor(index / SIZE) + 1}${stone ? `: ${stone}` : ": trống"}`}
+                tabIndex={index === (lastMove ?? centerCell) ? 0 : -1}
+                aria-label={`${String.fromCharCode(65 + (index % size))}${Math.floor(index / size) + 1}${stone ? `: ${stone}` : ": trống"}`}
                 aria-disabled={Boolean(stone) || !canMove}
-                className={`cell ${stone ? "occupied" : ""} ${room.line.includes(index) ? "winning" : ""} ${lastMove === index ? "last-move" : ""} ${index === 112 && !room.moves.length ? "center-cell" : ""}`}
+                className={`cell ${stone ? "occupied" : ""} ${room.line.includes(index) ? "winning" : ""} ${lastMove === index ? "last-move" : ""} ${index === centerCell && !room.moves.length ? "center-cell" : ""}`}
                 onClick={() => onMove(index)}
                 onKeyDown={(event) => onBoardKeyDown(event, index)}
               >
                 {stone ? <Mark symbol={stone} /> : <span className={`ghost ghost-${mySymbol.toLowerCase()}`} />}
-                {STAR_CELLS.has(index) && !stone && <span className="board-star" />}
+                {starCells.has(index) && !stone && <span className="board-star" />}
               </button>
             ))}
           </div>
@@ -219,7 +233,7 @@ export default function GameCard({
 
       <div className="board-bottom">
         <span><span className="tiny-dot" />{room.moves.length.toString().padStart(2, "0")} nước đi</span>
-        <span>15 × 15 <i /> 5 quân liên tiếp</span>
+        <span>{size} × {size} <i /> 5 quân liên tiếp</span>
         <button className="icon-button" title={sound ? "Tắt âm thanh" : "Bật âm thanh"} aria-label={sound ? "Tắt âm thanh" : "Bật âm thanh"} onClick={onToggleSound}>
           <Icon name={sound ? "volume" : "mute"} size={18} />
         </button>
