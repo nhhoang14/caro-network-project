@@ -665,6 +665,7 @@ export default function App() {
               onResign={() => setDialog("resign")}
               onDrawOffer={() => { send({ type: "drawOffer" }); }}
               onLeave={() => isOnline ? setDialog("leave") : choosePractice()}
+              onToggleVisibility={(isPrivate) => send({ type: "roomVisibility", isPrivate })}
             /> : (
               <section className="online-entry-grid" aria-label="Chọn cách đấu online">
                 <article className="online-setup-card matchmaking-setup-card">
@@ -746,6 +747,32 @@ export default function App() {
                   <span className="field-label">Tài khoản</span>
                   <div style={{ fontWeight: 600, fontSize: "1.05rem" }}>{account ? `${account.name} (@${account.username})` : name}</div>
                 </div>
+                {!isSpectator && room.status === "waiting" && room.players[0]?.id === me && (
+                  <div className="room-visibility-card">
+                    <span className="field-label">Chế độ phòng</span>
+                    <div className="room-visibility-switch" role="group" aria-label="Chế độ phòng">
+                      <button
+                        type="button"
+                        className={room.isPrivate !== false ? "active" : ""}
+                        onClick={() => send({ type: "roomVisibility", isPrivate: true })}
+                      >
+                        Riêng tư
+                      </button>
+                      <button
+                        type="button"
+                        className={room.isPrivate === false ? "active" : ""}
+                        onClick={() => send({ type: "roomVisibility", isPrivate: false })}
+                      >
+                        Công khai
+                      </button>
+                    </div>
+                    <p>
+                      {room.isPrivate !== false
+                        ? "Chỉ người có mã mới vào chơi được; người khác chỉ vào xem."
+                        : "Đang tự động tìm đối thủ ghép trận và cho phép tham gia từ danh sách phòng."}
+                    </p>
+                  </div>
+                )}
                 {!isSpectator && <InvitePanel roomId={room.id} notify={notify} />}
                 {isSpectator && <div className="spectator-card"><Icon name="eye" size={23} /><strong>Chế độ khán giả</strong><span>Bạn đang theo dõi ván cờ trực tiếp. Nước đi và chat chỉ dành cho hai người chơi.</span></div>}
                 <button
@@ -1084,23 +1111,28 @@ export default function App() {
                 </p>
                 {rooms.length ? (
                   <div className="room-list">
-                    {rooms.map((item) => (
-                      <div className="room-row" key={item.id}>
-                        <span className="room-avatar">
-                          {item.host.charAt(0).toUpperCase()}
-                        </span>
-                        <div>
-                          <strong>Phòng của {item.host}</strong>
-                          <small>
-                            #{item.id} · {item.status === "waiting" ? "Đang chờ" : "Đang đấu"} · {item.count}/2 người chơi · {item.spectators || 0} đang xem
-                          </small>
+                    {rooms.map((item) => {
+                      const isPrivateRoom = item.isPrivate !== false;
+                      return (
+                        <div className="room-row" key={item.id}>
+                          <span className="room-avatar">
+                            {item.host.charAt(0).toUpperCase()}
+                          </span>
+                          <div>
+                            <strong>Phòng của {item.host}</strong>
+                            <small>
+                              {isPrivateRoom ? "Riêng tư" : `Công khai · #${item.id}`} · {item.status === "waiting" ? "Đang chờ" : "Đang đấu"} · {item.count}/2 người chơi · {item.spectators || 0} đang xem
+                            </small>
+                          </div>
+                          <div className="room-row-actions">
+                            {item.status === "waiting" && !isPrivateRoom && (
+                              <button className="button primary" disabled={isOnline || matching || connection !== "online"} onClick={() => enterRoom(item.id)}>Tham gia</button>
+                            )}
+                            <button className="button secondary" disabled={isOnline || matching || connection !== "online"} onClick={() => { if (send({ type: "spectate", roomId: item.id })) roomEntryPending.current = true; }}><Icon name="eye" size={16} /> Xem</button>
+                          </div>
                         </div>
-                        <div className="room-row-actions">
-                          {item.status === "waiting" && <button className="button primary" disabled={isOnline || matching || connection !== "online"} onClick={() => enterRoom(item.id)}>Tham gia</button>}
-                          <button className="button secondary" disabled={isOnline || matching || connection !== "online"} onClick={() => { if (send({ type: "spectate", roomId: item.id })) roomEntryPending.current = true; }}><Icon name="eye" size={16} /> Xem</button>
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 ) : (
                   <div className="modal-empty">

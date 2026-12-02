@@ -26,6 +26,7 @@ type GameCardProps = {
   onResign: () => void;
   onDrawOffer?: () => void;
   onLeave?: () => void;
+  onToggleVisibility?: (isPrivate: boolean) => void;
 };
 
 function computeStarCells(size: number) {
@@ -66,11 +67,14 @@ export default function GameCard({
   onResign,
   onDrawOffer,
   onLeave,
+  onToggleVisibility,
 }: GameCardProps) {
   const size = room.size || Math.round(Math.sqrt(room.board.length)) || 15;
   const centerCell = Math.floor((size * size) / 2);
   const starCells = computeStarCells(size);
   const lastMove = room.moves.at(-1)?.index;
+  const isPrivate = room.isPrivate !== false;
+  const isHost = isOnline && !isSpectator && room.players[0]?.id === me;
   const rematchRequested = room.rematch.includes(me);
   const rematchRequester = room.rematch.length === 1 ? room.rematch[0] : null;
   const opponentRequestedRematch = Boolean(
@@ -87,7 +91,7 @@ export default function GameCard({
           <span className="section-icon"><Icon name="grid" size={19} /></span>
           <div>
             <h2>Bàn cờ của bạn</h2>
-            <span>{isOnline ? `PHÒNG #${room.id}` : "MỘT VÁN NHẸ NHÀNG, MỘT NGÀY THẬT VUI"}</span>
+            <span>{isOnline ? `PHÒNG #${room.id} · ${isPrivate ? "RIÊNG TƯ" : "CÔNG KHAI"}` : "MỘT VÁN NHẸ NHÀNG, MỘT NGÀY THẬT VUI"}</span>
           </div>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -147,7 +151,9 @@ export default function GameCard({
         <span className="turn-description">
           <span className="pulse-dot" />
           {room.status === "waiting"
-            ? "Phòng đã sẵn sàng. Mời bạn bè vào chơi!"
+            ? isPrivate
+              ? "Phòng riêng tư · Chỉ người có mã mới vào chơi được (người khác chỉ xem)."
+              : "Phòng công khai · Đang tự động ghép trận & mở cho người khác tham gia."
             : room.status === "finished"
               ? resultText
               : isSpectator
@@ -158,14 +164,25 @@ export default function GameCard({
                     ? "Đến lượt bạn. Nước đi tiếp theo là gì?"
                     : isOnline ? "Đối thủ đang suy nghĩ…" : "Caro Bot đang suy nghĩ…"}
         </span>
-        <span className={`timer ${isOnline && remaining <= 10 ? "urgent" : ""}`}>
-          <Icon name="clock" size={15} />
-          {room.status === "finished"
-            ? "Đã kết thúc"
-            : room.status === "waiting"
-              ? "Chờ đối thủ"
-              : isOnline ? `${remaining}s` : "Không giới hạn"}
-        </span>
+        {isHost && room.status === "waiting" && onToggleVisibility ? (
+          <button
+            type="button"
+            className={`room-vis-pill ${isPrivate ? "is-private" : "is-public"}`}
+            onClick={() => onToggleVisibility(!isPrivate)}
+            title={isPrivate ? "Chuyển sang Công khai để tự động ghép trận" : "Chuyển về Riêng tư (chỉ vào bằng mã)"}
+          >
+            {isPrivate ? "Riêng tư · Bật công khai" : "Công khai · Chuyển riêng tư"}
+          </button>
+        ) : (
+          <span className={`timer ${isOnline && remaining <= 10 ? "urgent" : ""}`}>
+            <Icon name="clock" size={15} />
+            {room.status === "finished"
+              ? "Đã kết thúc"
+              : room.status === "waiting"
+                ? "Chờ đối thủ"
+                : isOnline ? `${remaining}s` : "Không giới hạn"}
+          </span>
+        )}
       </div>
 
       <div className="board-area" style={{ "--board-size": size } as CSSProperties}>

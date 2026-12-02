@@ -30,16 +30,16 @@ final class RoomViewFactory {
             }
         }
         return map("id", room.id, "round", room.round, "size", GameRules.SIZE, "bot", room.bot,
-                "board", room.board, "status", room.status, "turn", room.turn, "players", players,
-                "moves", room.moves, "winner", room.winner, "line", room.line, "reason", room.reason,
-                "deadline", room.remaining != null ? null : room.deadline, "remaining", room.remaining,
-                "messages", room.messages, "rematch", new ArrayList<>(room.rematch),
-                "drawOfferedBy", room.drawOfferedBy,
-                "spectators", room.spectators.size(), "serverTime", serverTime);
+                "isPrivate", room.isPrivate, "board", room.board, "status", room.status, "turn", room.turn,
+                "players", players, "moves", room.moves, "winner", room.winner, "line", room.line,
+                "reason", room.reason, "deadline", room.remaining != null ? null : room.deadline,
+                "remaining", room.remaining, "messages", room.messages, "rematch", new ArrayList<>(room.rematch),
+                "drawOfferedBy", room.drawOfferedBy, "spectators", room.spectators.size(),
+                "serverTime", serverTime);
     }
 
     static Map<String, Object> lobbyRoom(RoomService.Room room) {
         return map("id", room.id, "host", room.players.getFirst().name, "count", room.players.size(),
-                "status", room.status, "spectators", room.spectators.size());
+                "status", room.status, "isPrivate", room.isPrivate, "spectators", room.spectators.size());
     }
 }

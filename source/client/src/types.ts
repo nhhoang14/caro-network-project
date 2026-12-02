@@ -15,6 +15,7 @@ export type Room = {
   round: string;
   size?: number;
   bot?: boolean;
+  isPrivate?: boolean;
   board: Stone[];
   status: "waiting" | "playing" | "finished";
   turn: "X" | "O";
@@ -37,6 +38,7 @@ export type LobbyRoom = {
   host: string;
   count: number;
   status: "waiting" | "playing";
+  isPrivate?: boolean;
   spectators: number;
 };
 
@@ -110,8 +112,9 @@ export type Dialog =
 
 export type ClientCommand =
   | { type: "practice"; name?: string }
-  | { type: "create"; name: string; roomId?: string }
+  | { type: "create"; name: string; roomId?: string; isPrivate?: boolean }
   | { type: "join"; name: string; roomId: string }
+  | { type: "roomVisibility"; isPrivate: boolean }
   | { type: "match"; name: string }
   | { type: "cancelMatch" }
   | { type: "spectate"; roomId: string }

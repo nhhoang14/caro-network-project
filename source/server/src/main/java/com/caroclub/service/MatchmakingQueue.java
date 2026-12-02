@@ -2,6 +2,7 @@ package com.caroclub.service;
 
 import java.util.LinkedHashSet;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /** Keeps queue policy out of the room/game command handler. */
 final class MatchmakingQueue {
@@ -12,12 +13,12 @@ final class MatchmakingQueue {
     void add(RoomService.User user) { waiting.add(user); }
     int size() { return waiting.size(); }
 
-    RoomService.User findOpponent(RoomService.User user) {
+    RoomService.User findOpponent(RoomService.User user, Predicate<RoomService.User> eligible) {
         return waiting.stream()
                 .filter(candidate -> candidate.online()
                         && !candidate.id.equals(user.id)
-                        && candidate.roomId == null
-                        && !candidate.profile.profile().id.equals(user.profile.profile().id))
+                        && !candidate.profile.profile().id.equals(user.profile.profile().id)
+                        && eligible.test(candidate))
                 .findFirst()
                 .orElse(null);
     }

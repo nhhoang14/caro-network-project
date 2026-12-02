@@ -292,6 +292,11 @@ h1 > span { color: #0a84ff; font-weight: 780; }
 .matchmaking-kicker, .spectator-card svg { color: #d6edff; }
 .matchmaking-box p, .spectator-card span { color: #dfedff; }
 .matchmaking-box .button.secondary { color: white; }
+.connect-card .room-visibility-card { background: rgb(255 255 255 / 16%); border-color: rgb(255 255 255 / 32%); border-radius: 15px; }
+.connect-card .room-visibility-card p { color: #e6f3ff; }
+.connect-card .room-visibility-switch { background: rgb(8 42 96 / 20%); }
+.connect-card .room-visibility-switch button { color: #e2f1ff; }
+.connect-card .room-visibility-switch button.active { color: #0a66cc; background: white; }
 
 .chat-heading > span.chat-live { color: #23895b; }
 .chat-heading h2 svg { color: #61a8f6; }

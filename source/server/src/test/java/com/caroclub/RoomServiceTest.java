@@ -382,4 +382,66 @@ class RoomServiceTest {
         assertFalse(pvp.path("bot").asBoolean());
         assertEquals("waiting", pvp.path("status").asText());
     }
+
+    @Test void createdRoomsDefaultToPrivateAndDoNotMatchmakeUntilPublic() throws Exception {
+        Client host = connect(null), seeker = connect(null), viewer = connect(null);
+        send(host, "{\"type\":\"create\",\"name\":\"An\"}");
+        JsonNode created = latest(host, "room").path("room");
+        String roomId = created.path("id").asText();
+        assertTrue(created.path("isPrivate").asBoolean());
+        assertTrue(latest(viewer, "lobby").path("rooms").get(0).path("isPrivate").asBoolean());
+        assertEquals(0, latest(viewer, "lobby").path("matching").asInt());
+
+        // Matchmaking does not pair with a private waiting room.
+        send(seeker, "{\"type\":\"match\",\"name\":\"Binh\"}");
+        assertTrue(latest(seeker, "matchmaking").path("waiting").asBoolean());
+        assertEquals("waiting", latest(host, "room").path("room").path("status").asText());
+
+        // Switching to public immediately pairs with the waiting seeker in the same room.
+        send(host, "{\"type\":\"roomVisibility\",\"isPrivate\":false}");
+        JsonNode playing = latest(host, "room").path("room");
+        assertEquals(roomId, playing.path("id").asText());
+        assertFalse(playing.path("isPrivate").asBoolean());
+        assertEquals("playing", playing.path("status").asText());
+        assertFalse(latest(seeker, "matchmaking").path("waiting").asBoolean());
+        assertEquals(roomId, latest(seeker, "room").path("room").path("id").asText());
+    }
+
+    @Test void publicRoomEnqueuesHostForMatchmakingAndDequeuesOnJoinOrPrivateToggle() throws Exception {
+        Client host = connect(null), matchPlayer = connect(null), directJoiner = connect(null);
+        send(host, "{\"type\":\"create\",\"name\":\"An\"}");
+        String roomId = latest(host, "room").path("room").path("id").asText();
+
+        // Making the room public pushes host into matchmaking queue.
+        send(host, "{\"type\":\"roomVisibility\",\"isPrivate\":false}");
+        assertTrue(latest(host, "matchmaking").path("waiting").asBoolean());
+        assertEquals(1, latest(matchPlayer, "lobby").path("matching").asInt());
+
+        // Toggling back to private removes host from queue.
+        send(host, "{\"type\":\"roomVisibility\",\"isPrivate\":true}");
+        assertFalse(latest(host, "matchmaking").path("waiting").asBoolean());
+        assertEquals(0, latest(matchPlayer, "lobby").path("matching").asInt());
+
+        // Making it public again allows either matchmaker or direct joiner to enter and clears queue.
+        send(host, "{\"type\":\"roomVisibility\",\"isPrivate\":false}");
+        assertTrue(latest(host, "matchmaking").path("waiting").asBoolean());
+        send(directJoiner, "{\"type\":\"join\",\"name\":\"Chi\",\"roomId\":\"" + roomId + "\"}");
+        assertFalse(latest(host, "matchmaking").path("waiting").asBoolean());
+        assertEquals("playing", latest(host, "room").path("room").path("status").asText());
+        assertEquals(0, latest(matchPlayer, "lobby").path("matching").asInt());
+    }
+
+    @Test void matchmakerJoinsExistingPublicWaitingRoomDirectly() throws Exception {
+        Client host = connect(null), matchPlayer = connect(null);
+        send(host, "{\"type\":\"create\",\"name\":\"An\"}");
+        String roomId = latest(host, "room").path("room").path("id").asText();
+        send(host, "{\"type\":\"roomVisibility\",\"isPrivate\":false}");
+        assertTrue(latest(host, "matchmaking").path("waiting").asBoolean());
+
+        send(matchPlayer, "{\"type\":\"match\",\"name\":\"Binh\"}");
+        assertFalse(latest(host, "matchmaking").path("waiting").asBoolean());
+        assertFalse(latest(matchPlayer, "matchmaking").path("waiting").asBoolean());
+        assertEquals(roomId, latest(matchPlayer, "room").path("room").path("id").asText());
+        assertEquals("playing", latest(host, "room").path("room").path("status").asText());
+    }
 }

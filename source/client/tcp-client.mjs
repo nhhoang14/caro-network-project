@@ -100,7 +100,8 @@ function handleMessage(msg) {
 
 function renderBoard(room) {
   console.log("\n========================================================");
-  console.log(`PHÒNG: ${room.id} | TRẠNG THÁI: ${room.status.toUpperCase()}`);
+  const visibility = room.bot ? "ĐẤU BOT" : (room.isPrivate === false ? "CÔNG KHAI" : "RIÊNG TƯ");
+  console.log(`PHÒNG: ${room.id} | CHẾ ĐỘ: ${visibility} | TRẠNG THÁI: ${room.status.toUpperCase()}`);
   
   const p1 = room.players[0] ? `${room.players[0].name} (X)` : "Chờ...";
   const p2 = room.players[1] ? `${room.players[1].name} (O)` : "Chờ...";
@@ -143,7 +144,8 @@ DANH SÁCH LỆNH CONSOLE TCP:
   undo                : Đi lại nước cờ (khi đấu với Bot)
   match               : Tìm trận ngẫu nhiên
   cancel              : Hủy tìm trận
-  create              : Tự tạo phòng riêng
+  create              : Tự tạo phòng (mặc định riêng tư)
+  public / private    : Đổi phòng đang chờ sang Công khai (ghép trận) hoặc Riêng tư
   join <mã_phòng>     : Vào phòng bằng mã 6 ký tự
   <hàng> <cột>        : Đánh nước cờ (ví dụ: 8 8)
   chat <nội dung>     : Gửi tin nhắn chat trong phòng
@@ -192,6 +194,10 @@ rl.on("line", (line) => {
     send({ type: "cancelMatch" });
   } else if (cmd === "create") {
     send({ type: "create", name: myName });
+  } else if (cmd === "public") {
+    send({ type: "roomVisibility", isPrivate: false });
+  } else if (cmd === "private") {
+    send({ type: "roomVisibility", isPrivate: true });
   } else if (cmd === "join") {
     if (parts[1]) send({ type: "join", name: myName, roomId: parts[1].toUpperCase() });
     else console.log("Cú pháp: join <mã_phòng>");

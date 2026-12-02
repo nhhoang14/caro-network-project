@@ -202,3 +202,12 @@
 @media(max-width:680px){.online-entry-grid{grid-template-columns:1fr}.online-setup-card{min-height:0}.setup-primary-action{margin-top:8px!important}.matchmaking-stats{margin-top:4px}}
 @media(max-width:560px){.online-gate-card{min-height:390px;padding:31px 18px}.online-gate-card h2{font-size:21px}.online-name-form>div{flex-direction:column}.online-name-form .button{width:100%}.online-setup-card{padding:21px;border-radius:17px}.online-setup-card h2{font-size:20px}.setup-join-form{flex-direction:column}.setup-join-form .button{width:100%;justify-content:center}}
 @media(max-width:560px){.rematch-response{width:100%;margin-left:0}.rematch-response>span{text-align:left}.rematch-response .button{flex:1}}
+.room-vis-pill{flex-shrink:0;padding:5px 11px;border-radius:999px;font-size:11px;font-weight:700;border:1px solid #d5dfe7;background:#fff;color:#3c5472;cursor:pointer;white-space:nowrap}
+.room-vis-pill.is-public{background:#e7f6ef;border-color:#bfe8d3;color:#12784f}
+.room-vis-pill.is-private{background:#f3f5fa;border-color:#d8deea;color:#4a5e7a}
+.room-visibility-card{margin:12px 0 14px;padding:12px;border-radius:13px;background:#ffffff14;border:1px solid #ffffff2e}
+.room-visibility-card p{margin:8px 0 0;font-size:11px;line-height:1.55;color:#e3f3f1}
+.room-visibility-switch{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;padding:3px;border-radius:10px;background:#0000001c}
+.room-visibility-switch button{border:0;border-radius:8px;padding:7px 10px;font-size:12px;font-weight:600;color:#d6ecea;background:transparent;cursor:pointer}
+.room-visibility-switch button.active{background:#fff;color:#0e575e;box-shadow:0 2px 8px #0000001a}
+@media(max-width:560px){.room-vis-pill{font-size:10px;padding:4px 9px}}
