@@ -40,10 +40,11 @@ Cấu trúc package của server (`com.caroclub`):
   - `MatchmakingQueue`: Hàng chờ ghép trận tự động.
   - `RoomViewFactory`: Ánh xạ trạng thái phòng trong RAM sang payload WebSocket.
 - `model/`:
-  - `Account`: Thực thể tài khoản người dùng (`accounts`).
+  - `User`: Danh tính đăng nhập và thông tin người dùng (`users`).
+  - `UserDetail`: Elo và thống kê kết quả (`userdetails`).
   - `AuthSession`: Phiên đăng nhập người dùng (`auth_sessions`).
-  - `Profile`: Hồ sơ người chơi (`profiles`).
-  - `MatchRecord`: Bản ghi ván đấu (`matches`).
+  - `Match`: Metadata, danh sách `MatchPlayer` theo thứ tự X/O và nước đi (`moves`) trong `matches`.
+  - `MatchPlayer`: ID/tên người chơi và cờ nhận diện bot; bot luôn ở vị trí O trong ván với máy.
 - `repository/`:
   - `HistoryStore`: Interface trừu tượng hoá kho lưu trữ lịch sử và bảng xếp hạng.
   - `MongoHistoryStore`: Lưu trữ và truy vấn MongoDB (với In-memory fallback).
@@ -56,8 +57,8 @@ Cấu trúc package của server (`com.caroclub`):
 - `util/`:
   - `ConnectionPolicy`: Kiểm tra Origin an toàn, lọc IP mạng LAN và chuẩn hóa URL.
 
-Phòng, phiên chơi, hàng chờ và chat hiện hành giữ trong RAM; MongoDB lưu `accounts`, `auth_sessions`, `profiles`, `matches` gồm chuỗi nước đi. Mật khẩu băm BCrypt; cookie đăng nhập HttpOnly/SameSite=Lax có hạn 30 ngày, token phiên chỉ lưu dạng băm SHA-256 trong MongoDB. WebSocket của ứng dụng web yêu cầu tài khoản cho các lệnh tạo/tham gia/xem phòng, ghép trận và thách đấu; TCP client vẫn là kênh demo giao thức riêng. Mỗi ván có ID riêng nên kết quả không bị ghi hai lần.
+Phòng, phiên chơi, hàng chờ và chat hiện hành giữ trong RAM; MongoDB lưu `users`, `userdetails`, `auth_sessions` và `matches`. `User` gộp thông tin đăng nhập với danh tính người dùng; `MatchPlayer` nối ván đấu với ID người dùng mà không nhúng thông tin đăng nhập. Khách có thể chơi với máy, xem danh sách phòng/người chơi và theo dõi phòng ở chế độ chỉ đọc; tạo phòng, tham gia hoặc mời người chơi cần đăng nhập. Ván với máy ghi bot ở vị trí O; chỉ lưu trận khi người chơi X có ID tài khoản, nên ván của khách không được lưu lịch sử. Tài khoản cũ và các ván cũ được chuyển sang schema mới khi server khởi động, không xóa collection cũ. Mật khẩu băm BCrypt; cookie đăng nhập HttpOnly/SameSite=Lax có hạn 30 ngày, token phiên chỉ lưu dạng băm SHA-256 trong MongoDB. Mỗi ván có ID riêng nên kết quả và thống kê không bị ghi hai lần.
 
-API tài khoản: `GET /api/auth/me`, `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`. Các lệnh POST cần `X-Caro-Request: 1`, Origin cùng trang và JSON cho đăng ký/đăng nhập. Khi đăng nhập, WebSocket dùng hồ sơ tài khoản theo cookie; đăng xuất thu hồi phiên và đóng WebSocket tương ứng. Triển khai công khai phải dùng HTTPS/WSS; HTTP trên LAN không mã hóa mật khẩu khi truyền.
+API tài khoản: `GET /api/auth/me`, `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`. Các lệnh POST cần `X-Caro-Request: 1`, Origin cùng trang và JSON cho đăng ký/đăng nhập. Khi đăng nhập, WebSocket xác thực cookie; đăng xuất thu hồi phiên và đóng WebSocket tương ứng. TCP giữ nguyên framing 4-byte big-endian và hello hiện có; có thể gửi thêm trường `authToken` để xác thực, còn client cũ không gửi trường này vẫn kết nối như khách. Script TCP đọc token tùy chọn từ biến môi trường `CARO_AUTH_TOKEN`. Triển khai công khai phải dùng HTTPS/WSS; HTTP trên LAN không mã hóa mật khẩu khi truyền.
 
 Lệnh kiểm thử toàn dự án: `npm test` trong `source/`. Chỉ kiểm thử Java: `mvn -f source/server/pom.xml test` khi chạy ở thư mục gốc. Kiểm thử không cần MongoDB; để chạy ứng dụng thật cần MongoDB sẵn sàng. Spring Boot là backend duy nhất của dự án.

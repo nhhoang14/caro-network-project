@@ -13,7 +13,7 @@ class CaroSocketHandlerTest {
         assertTrue(CaroSocketHandler.requiresAccount("cancelMatch"));
         assertTrue(CaroSocketHandler.requiresAccount("invite"));
         assertTrue(CaroSocketHandler.requiresAccount("inviteResponse"));
-        assertTrue(CaroSocketHandler.requiresAccount("spectate"));
+        assertFalse(CaroSocketHandler.requiresAccount("spectate"));
     }
 
     @Test void inRoomAndReadOnlyCommandsDoNotRepeatTheEntryCheck() {

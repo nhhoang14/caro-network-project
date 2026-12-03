@@ -28,6 +28,12 @@ const paths: Record<string, ReactNode> = {
   users: <><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></>,
   handshake: <path d="M11 17l2 2a1 1 0 0 0 1.4 0l4.3-4.3a1 1 0 0 0 0-1.4l-2.6-2.6a1 1 0 0 0-1.4 0L12 13 M18 11l3-3a1 1 0 0 0 0-1.4l-2.6-2.6a1 1 0 0 0-1.4 0l-5 5 M2 13l4.3 4.3a1 1 0 0 0 1.4 0l3-3" />,
   edit: <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />,
+  first: <><path d="M6 5v14" /><path d="m18 5-9 7 9 7V5Z" /></>,
+  prev: <path d="m15 5-8 7 8 7V5Z" />,
+  play: <path d="m7 5 12 7-12 7V5Z" />,
+  pause: <><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></>,
+  next: <path d="m9 5 8 7-8 7V5Z" />,
+  last: <><path d="m6 5 9 7-9 7V5Z" /><path d="M18 5v14" /></>,
 };
 
 export function Icon({ name, size = 20 }: { name: string; size?: number }) {

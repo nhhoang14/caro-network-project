@@ -1,28 +1,31 @@
 package com.caroclub.repository;
 
-import com.caroclub.model.MatchRecord;
-import com.caroclub.model.Profile;
+import com.caroclub.model.Match;
+import com.caroclub.model.MatchMove;
+import com.caroclub.model.MatchPlayer;
+import com.caroclub.model.User;
+import com.caroclub.model.UserDetail;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.security.MessageDigest;
-import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HexFormat;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.annotation.Id;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
@@ -34,10 +37,10 @@ public class MongoHistoryStore implements HistoryStore {
     private static final Logger log = LoggerFactory.getLogger(MongoHistoryStore.class);
     private final MongoTemplate mongo;
     private final ObjectMapper json;
-    private final SecureRandom random = new SecureRandom();
     private final boolean mongoAvailable;
-    private final Map<String, Profile> memoryProfiles = new ConcurrentHashMap<>();
-    private final List<MatchRecord> memoryMatches = new CopyOnWriteArrayList<>();
+    private final Map<String, User> memoryUsers = new ConcurrentHashMap<>();
+    private final Map<String, UserDetail> memoryUserDetails = new ConcurrentHashMap<>();
+    private final List<Match> memoryMatches = new CopyOnWriteArrayList<>();
 
     public MongoHistoryStore(MongoTemplate mongo, ObjectMapper json, @Value("${caro.legacy-history-file:}") String legacyFile) {
         this.mongo = mongo;
@@ -52,91 +55,68 @@ public class MongoHistoryStore implements HistoryStore {
         }
         this.mongoAvailable = available;
 
-        if (legacyFile != null && !legacyFile.isBlank()) {
-            try { importLegacy(Path.of(legacyFile)); }
-            catch (Exception e) { log.warn("Không thể nhập legacy history: {}", e.getMessage()); }
-        }
-    }
-
-    private static String hash(String value) {
-        try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
-                    .digest(value.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
-        } catch (java.security.NoSuchAlgorithmException e) { throw new IllegalStateException(e); }
-    }
-
-    @Override public ProfileSession profile(String token) {
         if (mongoAvailable) {
-            try {
-                if (token != null && !token.isBlank()) {
-                    Profile found = mongo.findOne(Query.query(Criteria.where("tokenHash").is(hash(token))), Profile.class);
-                    if (found != null) {
-                        memoryProfiles.put(found.id, found);
-                        return new ProfileSession(found, token);
-                    }
-                }
-                byte[] bytes = new byte[24];
-                random.nextBytes(bytes);
-                String newToken = HexFormat.of().formatHex(bytes);
-                Profile created = mongo.insert(new Profile(UUID.randomUUID().toString(), hash(newToken), "Người chơi"));
-                memoryProfiles.put(created.id, created);
-                return new ProfileSession(created, newToken);
-            } catch (Exception e) {
-                log.warn("Thao tác MongoDB thất bại, chuyển sang bộ nhớ đệm: {}", e.getMessage());
+            try { migrateLegacyIdentityData(); }
+            catch (Exception e) { log.error("Không thể chuyển dữ liệu accounts/profiles sang users: {}", e.getMessage(), e); }
+            if (legacyFile != null && !legacyFile.isBlank()) {
+                try { importLegacy(Path.of(legacyFile)); }
+                catch (Exception e) { log.warn("Không thể nhập legacy history: {}", e.getMessage()); }
             }
         }
-        // In-memory fallback
-        if (token != null && !token.isBlank()) {
-            String tokenHash = hash(token);
-            for (Profile p : memoryProfiles.values()) {
-                if (tokenHash.equals(p.tokenHash)) return new ProfileSession(p, token);
-            }
-        }
-        byte[] bytes = new byte[24];
-        random.nextBytes(bytes);
-        String newToken = HexFormat.of().formatHex(bytes);
-        Profile created = new Profile(UUID.randomUUID().toString(), hash(newToken), "Người chơi");
-        memoryProfiles.put(created.id, created);
-        return new ProfileSession(created, newToken);
     }
 
-    @Override public ProfileSession profileById(String id) {
+    @Override public void rememberUser(User user) {
+        if (user == null || user.username == null) return;
+        memoryUsers.compute(user.id, (id, current) -> {
+            if (current == null || user.passwordHash != null) return user;
+            current.username = user.username;
+            current.name = user.name;
+            return current;
+        });
+        memoryUserDetails.computeIfAbsent(user.id, UserDetail::new);
+    }
+
+    @Override public void renameUser(String userId, String name) {
+        User cached = memoryUsers.get(userId);
+        if (cached != null) cached.name = name;
         if (mongoAvailable) {
             try {
-                Profile profile = mongo.findById(id, Profile.class);
-                if (profile != null) {
-                    memoryProfiles.put(profile.id, profile);
-                    return new ProfileSession(profile, null);
+                User user = mongo.findById(userId, User.class);
+                if (user != null && !name.equals(user.name)) {
+                    user.name = name;
+                    mongo.save(user);
+                    rememberUser(user);
                 }
             } catch (Exception e) {
-                log.warn("Lỗi đọc MongoDB profile, chuyển sang bộ nhớ đệm: {}", e.getMessage());
-            }
-        }
-        Profile mem = memoryProfiles.get(id);
-        if (mem != null) return new ProfileSession(mem, null);
-        throw new IllegalStateException("Không tìm thấy hồ sơ tài khoản.");
-    }
-
-    @Override public void rename(ProfileSession profile, String name) {
-        if (!profile.profile().name.equals(name)) {
-            profile.profile().name = name;
-            memoryProfiles.put(profile.profile().id, profile.profile());
-            if (mongoAvailable) {
-                try { mongo.save(profile.profile()); }
-                catch (Exception e) { log.warn("Lỗi lưu profile MongoDB: {}", e.getMessage()); }
+                log.warn("Lỗi lưu tên user vào MongoDB: {}", e.getMessage());
             }
         }
     }
 
-    @Override public void record(MatchRecord match) {
-        memoryMatches.add(match);
+    @Override public void record(Match match) {
+        if (match.players == null || match.players.isEmpty() || match.players.getFirst().id == null) return;
+        match.moves = orderedMoves(match.moves);
+        Match storedMatch = new Match(match.id, match.roomId, match.players, match.winner, match.reason,
+                match.moves, match.at);
+        boolean newInMemory = memoryMatches.stream().noneMatch(existing -> existing.id.equals(match.id));
+        if (newInMemory) {
+            memoryMatches.add(storedMatch);
+            updateMemoryDetails(storedMatch);
+        }
         if (mongoAvailable) {
             try {
-                if (!mongo.exists(Query.query(Criteria.where("_id").is(match.id)), MatchRecord.class)) {
-                    mongo.insert(match);
+                boolean newMatch = !mongo.exists(Query.query(Criteria.where("_id").is(match.id)), Match.class);
+                if (newMatch) {
+                    mongo.insert(storedMatch);
+                    updateMongoDetails(storedMatch);
+                }
+                if (newMatch) {
                     Query old = new Query().with(Sort.by(Sort.Direction.DESC, "at")).skip(5000);
                     old.fields().include("_id");
-                    for (MatchRecord record : mongo.find(old, MatchRecord.class)) mongo.remove(record);
+                    for (Match record : mongo.find(old, Match.class)) {
+                        mongo.remove(record);
+                        mongo.remove(Query.query(Criteria.where("matchId").is(record.id)), "matchdetails");
+                    }
                 }
             } catch (Exception e) {
                 log.warn("Lỗi ghi ván cờ vào MongoDB: {}", e.getMessage());
@@ -144,27 +124,28 @@ public class MongoHistoryStore implements HistoryStore {
         }
     }
 
-    @Override public List<MatchRecord> personal(String profileId) {
+    @Override public List<Map<String, Object>> personal(String userId) {
         if (mongoAvailable) {
             try {
-                Query query = Query.query(Criteria.where("players.id").is(profileId))
+                Query query = Query.query(Criteria.where("players.id").is(userId))
                         .with(Sort.by(Sort.Direction.DESC, "at")).limit(30);
-                return mongo.find(query, MatchRecord.class);
+                return historyViews(withMoves(mongo.find(query, Match.class)));
             } catch (Exception e) {
                 log.warn("Lỗi đọc lịch sử cá nhân MongoDB: {}", e.getMessage());
             }
         }
-        return memoryMatches.stream()
-                .filter(m -> m.players != null && m.players.stream().anyMatch(p -> p.id().equals(profileId)))
-                .sorted(Comparator.comparingLong((MatchRecord m) -> m.at).reversed())
+        return historyViews(memoryMatches.stream()
+                .filter(m -> m.players != null && m.players.stream()
+                        .anyMatch(player -> !player.bot && userId.equals(player.id)))
+                .sorted(Comparator.comparingLong((Match m) -> m.at).reversed())
                 .limit(30)
-                .toList();
+                .toList());
     }
 
-    private List<MatchRecord> getMatches() {
+    private List<Match> getMatches() {
         if (mongoAvailable) {
             try {
-                return mongo.find(new Query().with(Sort.by(Sort.Direction.DESC, "at")).limit(5000), MatchRecord.class);
+                return withMoves(mongo.find(new Query().with(Sort.by(Sort.Direction.DESC, "at")).limit(5000), Match.class));
             } catch (Exception e) {
                 return memoryMatches;
             }
@@ -172,40 +153,194 @@ public class MongoHistoryStore implements HistoryStore {
         return memoryMatches;
     }
 
-    @Override public Map<String, Double> allScores() {
-        List<MatchRecord> matches = getMatches();
-        Map<String, Double> result = new HashMap<>();
-        for (MatchRecord match : matches) {
-            if (match.players == null || match.players.isEmpty()) continue;
-            for (MatchRecord.Player player : match.players) {
-                double pts = 0.0;
-                if (player.id().equals(match.winner)) pts = 1.0;
-                else if (match.winner == null) pts = 0.5;
-                result.put(player.id(), Math.round((result.getOrDefault(player.id(), 0.0) + pts) * 10.0) / 10.0);
+    private List<Match> withMoves(List<Match> matches) {
+        for (Match match : matches) {
+            if (match.moves != null && !match.moves.isEmpty()) {
+                List<MatchMove> ordered = orderedMoves(match.moves);
+                if (!ordered.equals(match.moves)) {
+                    match.moves = ordered;
+                    mongo.save(match);
+                }
+                continue;
+            }
+            List<LegacyMoveDocument> details = mongo.find(
+                    Query.query(Criteria.where("matchId").is(match.id))
+                            .with(Sort.by(Sort.Direction.ASC, "sequence")),
+                    LegacyMoveDocument.class, "matchdetails");
+            if (!details.isEmpty()) {
+                match.moves = details.stream().map(detail -> new MatchMove(detail.sequence, detail.index)).toList();
+                mongo.save(match);
+                continue;
+            }
+            LegacyMatchDetails legacyDetails = mongo.findById(match.id, LegacyMatchDetails.class, "matchdetails");
+            if (legacyDetails != null && legacyDetails.moves != null) {
+                match.moves = migrateMoves(legacyDetails.moves);
+                mongo.save(match);
+                continue;
+            }
+            LegacyMatchMoves legacy = mongo.findById(match.id, LegacyMatchMoves.class, "matches");
+            if (legacy != null && legacy.moves != null) {
+                match.moves = migrateMoves(legacy.moves);
+                mongo.save(match);
+            }
+        }
+        return matches;
+    }
+
+    private static List<MatchMove> orderedMoves(List<MatchMove> moves) {
+        if (moves == null || moves.isEmpty()) return List.of();
+        List<MatchMove> ordered = new ArrayList<>(moves.size());
+        for (int i = 0; i < moves.size(); i++) ordered.add(new MatchMove(i + 1, moves.get(i).index()));
+        return List.copyOf(ordered);
+    }
+
+    private static List<MatchMove> migrateMoves(List<LegacyStoredMove> moves) {
+        if (moves == null || moves.isEmpty()) return List.of();
+        List<MatchMove> result = new ArrayList<>(moves.size());
+        for (int i = 0; i < moves.size(); i++) {
+            LegacyStoredMove move = moves.get(i);
+            if (move == null || move.index == null)
+                throw new IllegalStateException("Legacy match move is missing its board index.");
+            result.add(new MatchMove(i + 1, move.index));
+        }
+        return List.copyOf(result);
+    }
+
+    private static Set<String> userIds(Match match) {
+        Set<String> userIds = new HashSet<>();
+        if (match.players != null) {
+            for (MatchPlayer player : match.players) {
+                if (!player.bot && player.id != null && !player.id.isBlank()) userIds.add(player.id);
+            }
+        }
+        return userIds;
+    }
+
+    private List<Map<String, Object>> historyViews(List<Match> matches) {
+        Set<String> userIds = new HashSet<>();
+        for (Match match : matches) userIds.addAll(userIds(match));
+        Map<String, User> users = usersById(userIds);
+        List<Map<String, Object>> result = new ArrayList<>(matches.size());
+        for (Match match : matches) {
+            List<Map<String, Object>> participants = new ArrayList<>();
+            if (match.players != null) {
+                for (MatchPlayer player : match.players) {
+                    User user = player.bot || player.id == null ? null : users.get(player.id);
+                    Map<String, Object> participant = new LinkedHashMap<>();
+                    participant.put("id", player.id);
+                    participant.put("name", user != null && user.name != null ? user.name
+                            : player.name == null ? "Người chơi" : player.name);
+                    participant.put("bot", player.bot);
+                    participants.add(participant);
+                }
+            }
+            Map<String, Object> view = new LinkedHashMap<>();
+            view.put("id", match.id);
+            view.put("players", participants);
+            view.put("winner", match.winner);
+            view.put("reason", match.reason);
+            view.put("moves", match.moves == null ? List.of() : match.moves);
+            view.put("at", match.at);
+            result.add(view);
+        }
+        return result;
+    }
+
+    private static boolean needsMatchPlayerMigration(LegacyMatch match, Map<String, String> userIdsByProfile) {
+        if (match.players == null) return match.users != null;
+        return match.players.stream().anyMatch(player -> player.bot == null
+                || userIdsByProfile.containsKey(player.id)
+                        && !player.id.equals(userIdsByProfile.get(player.id)));
+    }
+
+    private Map<String, User> usersById(Set<String> userIds) {
+        Map<String, User> result = new HashMap<>();
+        for (String userId : userIds) {
+            User cached = memoryUsers.get(userId);
+            if (cached != null) result.put(userId, cached);
+        }
+        if (mongoAvailable && !userIds.isEmpty()) {
+            try {
+                List<User> users = mongo.find(Query.query(Criteria.where("_id").in(userIds)), User.class);
+                for (User user : users) {
+                    result.put(user.id, user);
+                    rememberUser(user);
+                }
+            } catch (Exception e) {
+                log.warn("Lỗi tải tên user cho lịch sử: {}", e.getMessage());
             }
         }
         return result;
     }
 
-    @Override public List<Map<String, Object>> leaderboard() {
-        List<MatchRecord> matches = getMatches();
-        Map<String, Score> scores = new HashMap<>();
+    private void updateMemoryDetails(Match match) {
+        for (String userId : userIds(match)) {
+            UserDetail detail = memoryUserDetails.computeIfAbsent(userId, UserDetail::new);
+            applyResult(detail, userId, match);
+        }
+    }
 
-        for (MatchRecord match : matches) {
-            if (match.players == null || match.players.isEmpty()) continue;
+    private void updateMongoDetails(Match match) {
+        for (String userId : userIds(match)) {
+            UserDetail detail = mongo.findById(userId, UserDetail.class);
+            if (detail == null) detail = new UserDetail(userId);
+            applyResult(detail, userId, match);
+            mongo.save(detail);
+            memoryUserDetails.put(userId, detail);
+        }
+    }
+
+    private static void applyResult(UserDetail detail, String userId, Match match) {
+        detail.totalGames++;
+        if (match.winner == null) detail.draws++;
+        else if (match.winner.equals(userId)) detail.wins++;
+        else detail.losses++;
+    }
+
+    @Override public Map<String, Double> allScores() {
+        Map<String, Double> result = new HashMap<>();
+        Map<String, UserDetail> details = new HashMap<>(memoryUserDetails);
+        if (mongoAvailable) {
+            try {
+                for (UserDetail detail : mongo.findAll(UserDetail.class)) {
+                    details.put(detail.userId, detail);
+                    memoryUserDetails.put(detail.userId, detail);
+                }
+            } catch (Exception e) {
+                log.warn("Lỗi tải thống kê user: {}", e.getMessage());
+            }
+        }
+        for (UserDetail detail : details.values()) {
+            result.put(detail.userId, Math.round((detail.wins + detail.draws * 0.5) * 10.0) / 10.0);
+        }
+        return result;
+    }
+
+    @Override public List<Map<String, Object>> leaderboard() {
+        List<Match> matches = getMatches();
+        Map<String, Score> scores = new HashMap<>();
+        Set<String> userIds = new HashSet<>();
+        for (Match match : matches) userIds.addAll(userIds(match));
+        Map<String, User> users = usersById(userIds);
+
+        for (Match match : matches) {
+            Set<String> matchUserIds = userIds(match);
+            if (matchUserIds.isEmpty()) continue;
             int moveCount = match.moves != null ? match.moves.size() : 0;
 
-            for (MatchRecord.Player player : match.players) {
-                Score sc = scores.computeIfAbsent(player.id(), id -> new Score(id, player.name()));
+            for (String userId : matchUserIds) {
+                User user = users.get(userId);
+                String name = user == null || user.name == null ? "Người chơi" : user.name;
+                Score sc = scores.computeIfAbsent(userId, id -> new Score(id, name));
                 sc.played++;
 
-                for (MatchRecord.Player opp : match.players) {
-                    if (!opp.id().equals(player.id())) {
-                        sc.opponents.add(opp.id());
+                for (String opponentId : matchUserIds) {
+                    if (!opponentId.equals(userId)) {
+                        sc.opponents.add(opponentId);
                     }
                 }
 
-                if (player.id().equals(match.winner)) {
+                if (userId.equals(match.winner)) {
                     sc.wins++;
                     sc.totalWinMoves += moveCount;
                 } else if (match.winner == null) {
@@ -213,21 +348,6 @@ public class MongoHistoryStore implements HistoryStore {
                 } else {
                     sc.totalLossMoves += moveCount;
                 }
-            }
-        }
-
-        if (!scores.isEmpty()) {
-            if (mongoAvailable) {
-                try {
-                    for (Profile profile : mongo.find(Query.query(Criteria.where("_id").in(scores.keySet())), Profile.class)) {
-                        Score sc = scores.get(profile.id);
-                        if (sc != null) sc.name = profile.name;
-                    }
-                } catch (Exception ignored) {}
-            }
-            for (Profile p : memoryProfiles.values()) {
-                Score sc = scores.get(p.id);
-                if (sc != null) sc.name = p.name;
             }
         }
 
@@ -257,20 +377,178 @@ public class MongoHistoryStore implements HistoryStore {
                 .toList();
     }
 
+    private void migrateLegacyIdentityData() {
+        List<LegacyProfile> profiles = mongo.findAll(LegacyProfile.class, "profiles");
+        Map<String, LegacyProfile> profilesById = new HashMap<>();
+        for (LegacyProfile profile : profiles) profilesById.put(profile.id, profile);
+        Map<String, String> userIdsByProfile = new HashMap<>();
+
+        for (LegacyAccount account : mongo.findAll(LegacyAccount.class, "accounts")) {
+            LegacyProfile profile = profilesById.get(account.profileId);
+            String name = profile == null || profile.name == null ? account.username : profile.name;
+            User user = mongo.findById(account.id, User.class);
+            if (user == null) {
+                user = new User(account.id, account.username, account.passwordHash, name);
+                mongo.insert(user);
+            }
+            if (mongo.findById(user.id, UserDetail.class) == null) mongo.insert(new UserDetail(user.id));
+            userIdsByProfile.put(account.profileId, account.id);
+            rememberUser(user);
+        }
+
+        for (LegacyMatch legacy : mongo.findAll(LegacyMatch.class, "matches")) {
+            if (legacy.id == null || !needsMatchPlayerMigration(legacy, userIdsByProfile)) continue;
+            List<MatchPlayer> players = new ArrayList<>();
+            if (legacy.players != null) {
+                for (LegacyMatchPlayer player : legacy.players) {
+                    boolean bot = Boolean.TRUE.equals(player.bot);
+                    String playerId = bot ? "bot" : userIdsByProfile.getOrDefault(player.id, player.id);
+                    if (!bot) {
+                        LegacyProfile profile = profilesById.get(player.id);
+                        ensureLegacyUser(playerId, player.name != null ? player.name
+                                : profile == null ? null : profile.name);
+                    }
+                    players.add(new MatchPlayer(playerId, player.name, bot));
+                }
+            } else if (legacy.users != null) {
+                for (String userId : legacy.users) {
+                    User user = mongo.findById(userId, User.class);
+                    players.add(new MatchPlayer(userId, user == null ? null : user.name, false));
+                }
+            }
+            String winnerId = legacy.winner == null ? null : "bot".equals(legacy.winner)
+                    ? "bot" : userIdsByProfile.getOrDefault(legacy.winner, legacy.winner);
+            mongo.save(new Match(legacy.id, legacy.roomId, players, winnerId, legacy.reason,
+                    migrateMoves(legacy.moves), legacy.at));
+        }
+        if (mongo.findById("user-details-backfill-v1", MigrationState.class, "schema_migrations") == null) {
+            rebuildUserDetails();
+            mongo.save(new MigrationState("user-details-backfill-v1"), "schema_migrations");
+        }
+    }
+
+    private void ensureLegacyUser(String userId, String name) {
+        if (userId == null || userId.isBlank()) return;
+        User user = mongo.findById(userId, User.class);
+        if (user == null) {
+            String suffix = UUID.nameUUIDFromBytes(userId.getBytes(java.nio.charset.StandardCharsets.UTF_8))
+                    .toString().replace("-", "").substring(0, 16);
+            user = new User(userId, "legacy_" + suffix, null,
+                    name == null || name.isBlank() ? "Người chơi" : name);
+            mongo.insert(user);
+        }
+        if (mongo.findById(userId, UserDetail.class) == null) mongo.insert(new UserDetail(userId));
+        rememberUser(user);
+    }
+
+    private void rebuildUserDetails() {
+        Map<String, UserDetail> details = new HashMap<>();
+        for (UserDetail detail : mongo.findAll(UserDetail.class)) {
+            detail.totalGames = 0;
+            detail.wins = 0;
+            detail.losses = 0;
+            detail.draws = 0;
+            details.put(detail.userId, detail);
+        }
+        for (Match match : mongo.findAll(Match.class)) {
+            for (String userId : userIds(match)) {
+                UserDetail detail = details.computeIfAbsent(userId, UserDetail::new);
+                applyResult(detail, userId, match);
+            }
+        }
+        for (UserDetail detail : details.values()) {
+            mongo.save(detail);
+            memoryUserDetails.put(detail.userId, detail);
+        }
+    }
+
     private void importLegacy(Path file) throws IOException {
         if (!Files.isRegularFile(file)) throw new IOException("Legacy history file not found: " + file);
         JsonNode root = json.readTree(Files.readString(file));
         for (JsonNode item : root.path("profiles")) {
             String id = item.path("id").asText();
-            String token = item.path("token").asText();
-            if (!id.isBlank() && !token.isBlank() && !mongo.exists(Query.query(Criteria.where("_id").is(id)), Profile.class)) {
-                mongo.insert(new Profile(id, hash(token), item.path("name").asText("Người chơi")));
-            }
+            if (!id.isBlank()) ensureLegacyUser(id, item.path("name").asText("Người chơi"));
         }
         for (JsonNode item : root.path("matches")) {
-            MatchRecord record = json.treeToValue(item, MatchRecord.class);
-            if (record.id != null && !mongo.exists(Query.query(Criteria.where("_id").is(record.id)), MatchRecord.class)) mongo.insert(record);
+            LegacyMatch match = json.treeToValue(item, LegacyMatch.class);
+            if (match.id == null || mongo.exists(Query.query(Criteria.where("_id").is(match.id)), Match.class)) continue;
+            List<MatchPlayer> players = new ArrayList<>();
+            if (match.players != null) {
+                for (LegacyMatchPlayer player : match.players) {
+                    boolean bot = Boolean.TRUE.equals(player.bot);
+                    String id = bot ? "bot" : player.id;
+                    if (!bot) ensureLegacyUser(id, player.name);
+                    players.add(new MatchPlayer(id, player.name, bot));
+                }
+            } else if (match.users != null) {
+                for (String id : match.users) {
+                    ensureLegacyUser(id, null);
+                    players.add(new MatchPlayer(id, null, false));
+                }
+            }
+            String winnerId = match.winner;
+            mongo.insert(new Match(match.id, match.roomId, players, winnerId, match.reason,
+                    migrateMoves(match.moves), match.at));
         }
+    }
+
+    private static class LegacyProfile {
+        @Id public String id;
+        public String name;
+        public String tokenHash;
+    }
+
+    private static class LegacyAccount {
+        @Id public String id;
+        public String username;
+        public String passwordHash;
+        public String profileId;
+    }
+
+    private static class LegacyMatch {
+        @Id public String id;
+        public String roomId;
+        public List<String> users;
+        public List<LegacyMatchPlayer> players;
+        public String winner;
+        public String reason;
+        public List<LegacyStoredMove> moves;
+        public long at;
+    }
+
+    private static class LegacyMatchPlayer {
+        public String id;
+        public String name;
+        public Boolean bot;
+    }
+
+    private static class LegacyMoveDocument {
+        @Id public String id;
+        public String matchId;
+        public int sequence;
+        public int index;
+    }
+
+    private static class LegacyMatchDetails {
+        @Id public String id;
+        public List<LegacyStoredMove> moves;
+    }
+
+    private static class LegacyMatchMoves {
+        @Id public String id;
+        public List<LegacyStoredMove> moves;
+    }
+
+    private static class LegacyStoredMove {
+        public Integer step;
+        public Integer index;
+        public String symbol;
+    }
+
+    private static class MigrationState {
+        @Id public String id;
+        public MigrationState() {}
+        MigrationState(String id) { this.id = id; }
     }
 
     private static final class Score {

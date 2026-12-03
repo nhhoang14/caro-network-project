@@ -1,11 +1,11 @@
 import { useEffect, useState, type CSSProperties } from "react";
-import type { Stone } from "./types";
+import type { Move, Stone } from "./types";
 
 export type Replay = {
   id: string;
   size?: number;
   players: { name: string }[];
-  moves: { index: number; symbol: "X" | "O" }[];
+  moves: Move[];
   reason: string | null;
 };
 
@@ -27,10 +27,12 @@ export default function ReplayPanel({
   }, [playing, step, replay.moves.length]);
   const size = replay.size || boardSize || 15;
   const board = Array<Stone>(size * size).fill(null);
-  replay.moves.slice(0, step).forEach((move) => {
-    if (move.index >= 0 && move.index < board.length) board[move.index] = move.symbol;
+  replay.moves.slice(0, step).forEach((move, index) => {
+    const moveNumber = move.step || index + 1;
+    if (move.index >= 0 && move.index < board.length) board[move.index] = moveNumber % 2 === 1 ? "X" : "O";
   });
   const current = replay.moves[step - 1];
+  const currentSymbol = current ? ((current.step || step) % 2 === 1 ? "X" : "O") : null;
   return (
     <div className="replay-panel">
       <p className="modal-description">{replay.players[0]?.name || "X"} <span className="replay-versus">VS</span> {replay.players[1]?.name || "O"}</p>
@@ -44,7 +46,7 @@ export default function ReplayPanel({
           {stone && <i className={`mark mark-${stone.toLowerCase()}`} aria-label={stone} />}
         </span>)}
       </div>
-      <div className="replay-progress"><span>Nước {step} / {replay.moves.length}</span><span>{step ? `${String.fromCharCode(65 + (current!.index % size))}${Math.floor(current!.index / size) + 1} · ${current!.symbol}` : "Bắt đầu"}</span></div>
+      <div className="replay-progress"><span>Nước {step} / {replay.moves.length}</span><span>{step ? `${String.fromCharCode(65 + (current!.index % size))}${Math.floor(current!.index / size) + 1} · ${currentSymbol}` : "Bắt đầu"}</span></div>
       <input className="replay-range" type="range" min={0} max={replay.moves.length} value={step} aria-label="Chọn nước đi" onChange={(e) => { setPlaying(false); setStep(Number(e.target.value)); }} />
       <div className="replay-controls">
         <button className="button secondary" onClick={() => { setPlaying(false); setStep(0); }}>Đầu ván</button>

@@ -1571,23 +1571,6 @@ footer {
   margin-top: 6px;
   line-height: 1.9;
 }
-.rule-note {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 13px;
-  background: #f8f5fc;
-  border: 1px solid #eee8f6;
-  border-radius: 8px;
-  font-size: 11px;
-  color: #a494b4;
-  line-height: 1.9;
-  margin-bottom: 20px;
-}
-.rule-note svg {
-  flex-shrink: 0;
-  margin-top: 2px;
-}
 .confirm-actions {
   display: flex;
   justify-content: flex-end;

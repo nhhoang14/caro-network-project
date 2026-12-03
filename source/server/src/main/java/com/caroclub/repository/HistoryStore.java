@@ -1,18 +1,16 @@
 package com.caroclub.repository;
 
-import com.caroclub.model.MatchRecord;
-import com.caroclub.model.Profile;
+import com.caroclub.model.Match;
+import com.caroclub.model.User;
 import java.util.List;
 import java.util.Map;
 
 public interface HistoryStore {
-    ProfileSession profile(String token);
-    ProfileSession profileById(String id);
-    void rename(ProfileSession profile, String name);
-    void record(MatchRecord match);
-    List<MatchRecord> personal(String profileId);
+    void rememberUser(User user);
+    void renameUser(String userId, String name);
+    void record(Match match);
+    List<Map<String, Object>> personal(String userId);
     List<Map<String, Object>> leaderboard();
     default Map<String, Double> allScores() { return Map.of(); }
-    record ProfileSession(Profile profile, String token) {}
 }
 

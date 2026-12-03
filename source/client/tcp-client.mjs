@@ -11,7 +11,8 @@ console.log("=================================================");
 
 const socket = net.createConnection({ port: TCP_PORT, host: TCP_HOST }, () => {
   console.log(`[TCP] Đã kết nối thành công tới Server TCP tại ${TCP_HOST}:${TCP_PORT}`);
-  send({ type: "hello" });
+  const authToken = process.env.CARO_AUTH_TOKEN;
+  send({ type: "hello", ...(authToken ? { authToken } : {}) });
 });
 
 let buffer = Buffer.alloc(0);

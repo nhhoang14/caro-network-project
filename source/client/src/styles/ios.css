@@ -297,6 +297,18 @@ h1 > span { color: #0a84ff; font-weight: 780; }
 .connect-card .room-visibility-switch { background: rgb(8 42 96 / 20%); }
 .connect-card .room-visibility-switch button { color: #e2f1ff; }
 .connect-card .room-visibility-switch button.active { color: #0a66cc; background: white; }
+.right-tab-card { border-color: #e6ecf5; box-shadow: 0 8px 24px rgb(44 81 144 / 6%); }
+.right-tab-card .game-actions { border-top-color: #e8eef7; background: #fbfdff; }
+.right-tab-card .game-actions .text-button.primary-action { background: #e8f3ff; border-color: #cfe3fc; color: #0a74e6; }
+.right-tab-card .game-actions .text-button.primary-action:hover { background: #dcecff; }
+.player-clock-inline { color: #0a74e6; }
+.player-clock-inline.urgent { color: #d64558; }
+.right-tabs { background: #f6f9fe; border-bottom-color: #e8eef7; }
+.right-tab.active { color: #0a84ff; border-color: #dbe7f7; }
+.right-tab-badge { background: #eaf3ff; color: #0a84ff; }
+.right-tab.active .right-tab-badge { background: #0a84ff; color: #fff; }
+.match-move-row.is-active { border-color: #0a84ff; background: #eef6ff; box-shadow: 0 0 0 1px rgb(10 132 255 / 16%); }
+.inline-replay-live { background: #eaf3ff; border-color: #c8defc; color: #0a84ff; }
 
 .chat-heading > span.chat-live { color: #23895b; }
 .chat-heading h2 svg { color: #61a8f6; }

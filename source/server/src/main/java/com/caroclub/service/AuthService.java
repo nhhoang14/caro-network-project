@@ -1,8 +1,9 @@
 package com.caroclub.service;
 
-import com.caroclub.model.Account;
 import com.caroclub.model.AuthSession;
-import com.caroclub.model.Profile;
+import com.caroclub.model.User;
+import com.caroclub.model.UserDetail;
+import com.caroclub.repository.HistoryStore;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -18,6 +19,7 @@ import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -28,13 +30,20 @@ public class AuthService {
     private static final BCryptPasswordEncoder PASSWORDS = new BCryptPasswordEncoder(12);
     private static final String DUMMY_HASH = PASSWORDS.encode("dummy-password-for-unknown-user");
     private final MongoTemplate mongo;
+    private final HistoryStore history;
     private final SecureRandom random = new SecureRandom();
     private final ConcurrentHashMap<String, Attempts> attempts = new ConcurrentHashMap<>();
-    private final ConcurrentHashMap<String, Account> memoryAccounts = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, User> memoryUsers = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, AuthSession> memorySessions = new ConcurrentHashMap<>();
 
-    public AuthService(MongoTemplate mongo) {
+    @Autowired
+    public AuthService(MongoTemplate mongo, HistoryStore history) {
         this.mongo = mongo;
+        this.history = history;
+    }
+
+    public AuthService(MongoTemplate mongo) {
+        this(mongo, null);
     }
 
     public record AccountView(String id, String username, String name, String profileId) {}
@@ -65,35 +74,31 @@ public class AuthService {
         if (password == null || password.length() < 8 || password.getBytes(StandardCharsets.UTF_8).length > 72)
             throw new AuthError(400, "Mật khẩu cần ít nhất 8 ký tự và không quá 72 byte.");
     }
-    private AccountView view(Account account) {
-        String profileName = account.username;
-        try {
-            Profile profile = mongo.findById(account.profileId, Profile.class);
-            if (profile != null) profileName = profile.name;
-        } catch (Exception ignored) {}
-        return new AccountView(account.id, account.username, profileName, account.profileId);
+    private AccountView view(User user) {
+        if (history != null) history.rememberUser(user);
+        return new AccountView(user.id, user.username, user.name, user.id);
     }
 
-    private LoginResult issue(Account account) {
+    private LoginResult issue(User user) {
         String token = randomToken();
-        AuthSession session = new AuthSession(digest(token), account.id, Date.from(java.time.Instant.now().plus(SESSION_LIFETIME)));
+        AuthSession session = new AuthSession(digest(token), user.id, Date.from(java.time.Instant.now().plus(SESSION_LIFETIME)));
         memorySessions.put(session.id, session);
         try {
             mongo.insert(session);
         } catch (Exception e) {
             log.warn("Lưu session vào MongoDB thất bại, lưu In-Memory: {}", e.getMessage());
         }
-        return new LoginResult(view(account), token);
+        return new LoginResult(view(user), token);
     }
 
     public LoginResult register(String rawUsername, String password) {
         String user = username(rawUsername);
         checkPassword(password);
-        if (memoryAccounts.containsKey(user)) {
+        if (memoryUsers.containsKey(user)) {
             throw new AuthError(409, "Tên tài khoản đã được sử dụng.");
         }
         try {
-            if (mongo.exists(Query.query(Criteria.where("username").is(user)), Account.class))
+            if (mongo.exists(Query.query(Criteria.where("username").is(user)), User.class))
                 throw new AuthError(409, "Tên tài khoản đã được sử dụng.");
         } catch (AuthError ae) {
             throw ae;
@@ -101,23 +106,21 @@ public class AuthService {
             log.warn("Kiểm tra username MongoDB thất bại, kiểm tra In-Memory: {}", e.getMessage());
         }
 
-        String profileId = UUID.randomUUID().toString();
-        Account account = new Account(UUID.randomUUID().toString(), user, PASSWORDS.encode(password), profileId);
-        Profile profile = new Profile(profileId, "account:" + UUID.randomUUID(), user);
+        User newUser = new User(UUID.randomUUID().toString(), user, PASSWORDS.encode(password), user);
 
-        memoryAccounts.put(user, account);
+        memoryUsers.put(user, newUser);
 
         try {
-            mongo.insert(profile);
-            mongo.insert(account);
+            mongo.insert(newUser);
+            mongo.insert(new UserDetail(newUser.id));
         } catch (org.springframework.dao.DuplicateKeyException e) {
-            memoryAccounts.remove(user);
-            try { mongo.remove(profile); } catch (Exception ignored) {}
+            memoryUsers.remove(user);
+            try { mongo.remove(newUser); } catch (Exception ignored) {}
             throw new AuthError(409, "Tên tài khoản đã được sử dụng.");
         } catch (Exception e) {
-            log.warn("Lưu account vào MongoDB thất bại, lưu In-Memory: {}", e.getMessage());
+            log.warn("Lưu user vào MongoDB thất bại, lưu In-Memory: {}", e.getMessage());
         }
-        return issue(account);
+        return issue(newUser);
     }
 
     public LoginResult login(String rawUsername, String password, String remoteAddress) {
@@ -128,23 +131,24 @@ public class AuthService {
         if (existing != null && existing.count >= 5 && existing.until > System.currentTimeMillis())
             throw new AuthError(429, "Đăng nhập sai quá nhiều lần. Vui lòng thử lại sau 5 phút.");
 
-        Account account = null;
+        User foundUser = null;
         try {
-            account = mongo.findOne(Query.query(Criteria.where("username").is(user)), Account.class);
+            foundUser = mongo.findOne(Query.query(Criteria.where("username").is(user)), User.class);
         } catch (Exception e) {
-            log.warn("Truy vấn tài khoản MongoDB thất bại: {}", e.getMessage());
+            log.warn("Truy vấn user MongoDB thất bại: {}", e.getMessage());
         }
-        if (account == null) {
-            account = memoryAccounts.get(user);
+        if (foundUser == null) {
+            foundUser = memoryUsers.get(user);
         }
 
-        if (!PASSWORDS.matches(password, account == null ? DUMMY_HASH : account.passwordHash)) {
+        if (foundUser == null || foundUser.passwordHash == null
+                || !PASSWORDS.matches(password, foundUser == null ? DUMMY_HASH : foundUser.passwordHash)) {
             attempts.compute(key, (k, old) -> new Attempts(old == null || old.until < System.currentTimeMillis() ? 1 : old.count + 1,
                     System.currentTimeMillis() + Duration.ofMinutes(5).toMillis()));
             throw new AuthError(401, "Tên tài khoản hoặc mật khẩu không đúng.");
         }
         attempts.remove(key);
-        return issue(account);
+        return issue(foundUser);
     }
 
     public AccountView fromToken(String token) {
@@ -161,21 +165,21 @@ public class AuthService {
         }
         if (session == null || !session.expiresAt.after(new Date())) return null;
 
-        Account account = null;
+        User user = null;
         try {
-            account = mongo.findById(session.accountId, Account.class);
+            user = mongo.findById(session.accountId, User.class);
         } catch (Exception e) {
-            log.warn("Truy vấn account MongoDB thất bại: {}", e.getMessage());
+            log.warn("Truy vấn user MongoDB thất bại: {}", e.getMessage());
         }
-        if (account == null) {
-            for (Account acc : memoryAccounts.values()) {
-                if (acc.id.equals(session.accountId)) {
-                    account = acc;
+        if (user == null) {
+            for (User candidate : memoryUsers.values()) {
+                if (candidate.id.equals(session.accountId)) {
+                    user = candidate;
                     break;
                 }
             }
         }
-        return account == null ? null : view(account);
+        return user == null ? null : view(user);
     }
 
     public void logout(String token) {

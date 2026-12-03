@@ -1,6 +1,7 @@
 package com.caroclub.tcp;
 
 import com.caroclub.service.RoomService;
+import com.caroclub.service.AuthService;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -30,14 +31,16 @@ public class TcpServer implements InitializingBean, DisposableBean {
     private static final Logger log = LoggerFactory.getLogger(TcpServer.class);
     private final int port;
     private final RoomService roomService;
+    private final AuthService authService;
     private final ObjectMapper json;
     private final ExecutorService threadPool = Executors.newCachedThreadPool();
     private ServerSocket serverSocket;
     private volatile boolean running = true;
 
-    public TcpServer(@Value("${tcp.port:3001}") int port, RoomService roomService, ObjectMapper json) {
+    public TcpServer(@Value("${tcp.port:3001}") int port, RoomService roomService, AuthService authService, ObjectMapper json) {
         this.port = port;
         this.roomService = roomService;
+        this.authService = authService;
         this.json = json;
     }
 
@@ -121,6 +124,8 @@ public class TcpServer implements InitializingBean, DisposableBean {
                         }
                         String token = data.path("token").isTextual() ? data.path("token").asText() : null;
                         String profileToken = data.path("profileToken").isTextual() ? data.path("profileToken").asText() : null;
+                        String authToken = data.path("authToken").isTextual() ? data.path("authToken").asText() : null;
+                        AuthService.AccountView account = authService.fromToken(authToken);
 
                         connected = roomService.connect(token, obj -> {
                             try {
@@ -130,7 +135,9 @@ public class TcpServer implements InitializingBean, DisposableBean {
                             }
                         }, () -> {
                             try { socket.close(); } catch (IOException ignored) {}
-                        }, profileToken);
+                        }, profileToken, account == null ? null : account.id(),
+                                account == null ? null : account.username(),
+                                account == null ? null : account.name());
                     } else {
                         String type = data.path("type").asText("");
                         if ("ping".equals(type)) {
