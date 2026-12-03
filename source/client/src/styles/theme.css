@@ -114,7 +114,7 @@ h1 > span { color: #93e9db; font-weight: 700; }
 .leaderboard-row small { color: #78939a; font-size: 10px; }
 .replay-panel { display: grid; gap: 13px; }
 .replay-versus { display: inline-block; margin: 0 8px; color: #0b9589; font-weight: 800; }
-.replay-board { width: min(100%, 510px); aspect-ratio: 1; display: grid; grid-template-columns: repeat(15, 1fr); grid-template-rows: repeat(15, 1fr); margin: 0 auto; border: 1px solid #c9dcd8; border-radius: 10px; overflow: hidden; background: #eef7f1; }
+.replay-board { width: min(100%, 510px); aspect-ratio: 1; display: grid; grid-template-columns: repeat(var(--board-size, 15), 1fr); grid-template-rows: repeat(var(--board-size, 15), 1fr); margin: 0 auto; border: 1px solid #c9dcd8; border-radius: 10px; overflow: hidden; background: #eef7f1; }
 .replay-cell { display: grid; place-items: center; position: relative; border-right: 1px solid #cbded6; border-bottom: 1px solid #cbded6; }
 .replay-cell.is-current { background: #b9ebdd; box-shadow: inset 0 0 0 2px #28b4a0; }
 .replay-cell .mark { transform: scale(.72); }

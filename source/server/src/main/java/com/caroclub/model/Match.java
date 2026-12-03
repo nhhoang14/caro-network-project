@@ -6,17 +6,17 @@ import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 @Document("matches")
-public class MatchRecord {
+public class Match {
     @Id public String id;
     public String roomId;
-    public List<Player> players;
+    public List<MatchPlayer> players;
     public String winner;
     public String reason;
-    public List<Move> moves;
+    public List<MatchMove> moves;
     @Indexed public long at;
 
-    public MatchRecord() {}
-    public MatchRecord(String id, String roomId, List<Player> players, String winner, String reason, List<Move> moves, long at) {
+    public Match() {}
+    public Match(String id, String roomId, List<MatchPlayer> players, String winner, String reason, List<MatchMove> moves, long at) {
         this.id = id;
         this.roomId = roomId;
         this.players = players;
@@ -25,7 +25,4 @@ public class MatchRecord {
         this.moves = moves;
         this.at = at;
     }
-    public record Player(String id, String name) {}
-    public record Move(int index, String symbol) {}
 }
-

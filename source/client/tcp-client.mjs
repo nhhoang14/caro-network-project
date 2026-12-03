@@ -1,5 +1,6 @@
 import net from "node:net";
 import readline from "node:readline";
+import { encodeFrame, FrameDecoder } from "./tcp-framing.mjs";
 
 const TCP_PORT = Number(process.env.TCP_PORT || 3001);
 const TCP_HOST = process.env.TCP_HOST || "127.0.0.1";
@@ -11,41 +12,41 @@ console.log("=================================================");
 
 const socket = net.createConnection({ port: TCP_PORT, host: TCP_HOST }, () => {
   console.log(`[TCP] Đã kết nối thành công tới Server TCP tại ${TCP_HOST}:${TCP_PORT}`);
-  send({ type: "hello" });
+  const authToken = process.env.CARO_AUTH_TOKEN;
+  send({ type: "hello", ...(authToken ? { authToken } : {}) });
 });
 
-let buffer = Buffer.alloc(0);
 let currentRoom = null;
 let myUserId = null;
 let myName = "Người chơi";
+let boardSize = 15;
 
 function send(payload) {
-  const jsonStr = JSON.stringify(payload);
-  const data = Buffer.from(jsonStr, "utf-8");
-  const header = Buffer.alloc(4);
-  header.writeInt32BE(data.length, 0);
-  socket.write(Buffer.concat([header, data]));
+  try { socket.write(encodeFrame(payload)); }
+  catch (error) { console.error("[TCP] Không gửi được frame:", error.message); }
 }
 
+const decoder = new FrameDecoder((body) => handleMessage(JSON.parse(body.toString("utf8"))));
 socket.on("data", (chunk) => {
-  buffer = Buffer.concat([buffer, chunk]);
-  while (buffer.length >= 4) {
-    const len = buffer.readInt32BE(0);
-    if (buffer.length < 4 + len) break;
-    const body = buffer.subarray(4, 4 + len);
-    buffer = buffer.subarray(4 + len);
-    try {
-      const msg = JSON.parse(body.toString("utf-8"));
-      handleMessage(msg);
-    } catch (e) {
-      console.error("[TCP] Lỗi parse frame JSON:", e.message);
-    }
+  try { decoder.push(chunk); }
+  catch (error) {
+    console.error("[TCP] Lỗi giao thức:", error.message);
+    process.exitCode = 1;
+    socket.destroy();
+  }
+});
+
+socket.on("end", () => {
+  try { decoder.end(); }
+  catch (error) {
+    console.error("[TCP] Lỗi giao thức:", error.message);
+    process.exitCode = 1;
   }
 });
 
 socket.on("close", () => {
   console.log("\n[TCP] Kết nối tới server đã đóng. Nhấn Ctrl+C để thoát.");
-  process.exit(0);
+  process.exit(process.exitCode || 0);
 });
 
 socket.on("error", (err) => {
@@ -63,7 +64,10 @@ function handleMessage(msg) {
   if (msg.type === "welcome") {
     myUserId = msg.id;
     myName = msg.name || "Người chơi";
-    console.log(`[Chào mừng] Bạn đã đăng nhập thành công! ID: ${myUserId} | Tên: ${myName}`);
+    if (typeof msg.boardSize === "number" && msg.boardSize > 0) {
+      boardSize = msg.boardSize;
+    }
+    console.log(`[Chào mừng] Bạn đã đăng nhập thành công! ID: ${myUserId} | Tên: ${myName} | Bàn cờ: ${boardSize}x${boardSize}`);
     printHelp();
   } else if (msg.type === "renamed") {
     myName = msg.name;
@@ -96,7 +100,8 @@ function handleMessage(msg) {
 
 function renderBoard(room) {
   console.log("\n========================================================");
-  console.log(`PHÒNG: ${room.id} | TRẠNG THÁI: ${room.status.toUpperCase()}`);
+  const visibility = room.bot ? "ĐẤU BOT" : (room.isPrivate === false ? "CÔNG KHAI" : "RIÊNG TƯ");
+  console.log(`PHÒNG: ${room.id} | CHẾ ĐỘ: ${visibility} | TRẠNG THÁI: ${room.status.toUpperCase()}`);
   
   const p1 = room.players[0] ? `${room.players[0].name} (X)` : "Chờ...";
   const p2 = room.players[1] ? `${room.players[1].name} (O)` : "Chờ...";
@@ -113,15 +118,16 @@ function renderBoard(room) {
     }
   }
 
-  // Draw 15x15 board
+  // Draw dynamic board
+  const size = room.size || boardSize || 15;
   let header = "    ";
-  for (let c = 1; c <= 15; c++) header += String(c).padStart(2, "0") + " ";
+  for (let c = 1; c <= size; c++) header += String(c).padStart(2, "0") + " ";
   console.log(header);
 
-  for (let r = 0; r < 15; r++) {
+  for (let r = 0; r < size; r++) {
     let rowStr = String(r + 1).padStart(2, "0") + "  ";
-    for (let c = 0; c < 15; c++) {
-      const idx = r * 15 + c;
+    for (let c = 0; c < size; c++) {
+      const idx = r * size + c;
       const cell = room.board[idx];
       rowStr += (cell ? " " + cell : " ·") + " ";
     }
@@ -134,9 +140,12 @@ function printHelp() {
   console.log(`
 DANH SÁCH LỆNH CONSOLE TCP:
   name <tên>          : Đổi tên hiển thị
+  practice            : Đấu luyện tập với Caro Bot
+  undo                : Đi lại nước cờ (khi đấu với Bot)
   match               : Tìm trận ngẫu nhiên
   cancel              : Hủy tìm trận
-  create              : Tự tạo phòng riêng
+  create              : Tự tạo phòng (mặc định riêng tư)
+  public / private    : Đổi phòng đang chờ sang Công khai (ghép trận) hoặc Riêng tư
   join <mã_phòng>     : Vào phòng bằng mã 6 ký tự
   <hàng> <cột>        : Đánh nước cờ (ví dụ: 8 8)
   chat <nội dung>     : Gửi tin nhắn chat trong phòng
@@ -175,12 +184,20 @@ rl.on("line", (line) => {
     const newName = parts.slice(1).join(" ");
     if (newName) send({ type: "rename", name: newName });
     else console.log("Cú pháp: name <tên>");
+  } else if (cmd === "practice") {
+    send({ type: "practice", name: myName });
+  } else if (cmd === "undo") {
+    send({ type: "undo" });
   } else if (cmd === "match") {
     send({ type: "match", name: myName });
   } else if (cmd === "cancel") {
     send({ type: "cancelMatch" });
   } else if (cmd === "create") {
     send({ type: "create", name: myName });
+  } else if (cmd === "public") {
+    send({ type: "roomVisibility", isPrivate: false });
+  } else if (cmd === "private") {
+    send({ type: "roomVisibility", isPrivate: true });
   } else if (cmd === "join") {
     if (parts[1]) send({ type: "join", name: myName, roomId: parts[1].toUpperCase() });
     else console.log("Cú pháp: join <mã_phòng>");
@@ -223,13 +240,14 @@ rl.on("line", (line) => {
 });
 
 function handleMoveCommand(rowStr, colStr) {
+  const size = currentRoom?.size || boardSize || 15;
   const row = Number(rowStr);
   const col = Number(colStr);
-  if (isNaN(row) || isNaN(col) || row < 1 || row > 15 || col < 1 || col > 15) {
-    console.log("Tọa độ không hợp lệ! Hàng và Cột từ 1 đến 15 (ví dụ: 8 8).");
+  if (isNaN(row) || isNaN(col) || row < 1 || row > size || col < 1 || col > size) {
+    console.log(`Tọa độ không hợp lệ! Hàng và Cột từ 1 đến ${size} (ví dụ: 8 8).`);
     return;
   }
-  const index = (row - 1) * 15 + (col - 1);
+  const index = (row - 1) * size + (col - 1);
   send({ type: "move", index });
 }
 

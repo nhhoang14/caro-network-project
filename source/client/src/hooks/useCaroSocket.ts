@@ -23,6 +23,7 @@ export function useCaroSocket(onError: (message: string) => void) {
   const [serverHistory, setServerHistory] = useState<ServerMatch[]>([]);
   const [leaderboard, setLeaderboard] = useState<Score[]>([]);
   const [profileId, setProfileId] = useState("");
+  const [boardSize, setBoardSize] = useState(15);
   const [clockOffset, setClockOffset] = useState(0);
   const [invitation, setInvitation] = useState<Invitation | null>(null);
   const [drawOfferFrom, setDrawOfferFrom] = useState<string | null>(null);
@@ -36,7 +37,7 @@ export function useCaroSocket(onError: (message: string) => void) {
 
   const send = useCallback((command: ClientCommand) => {
     if (socket.current?.readyState !== WebSocket.OPEN) {
-      errorHandler.current("Đang mất kết nối server. Bạn vẫn có thể đấu với máy.");
+      errorHandler.current("Đang mất kết nối tới server. Vui lòng thử lại sau ít giây.");
       return false;
     }
     socket.current.send(JSON.stringify(command));
@@ -96,6 +97,9 @@ export function useCaroSocket(onError: (message: string) => void) {
           userIdRef.current = data.id;
           setUserId(data.id);
           setProfileId(data.profileId || "");
+          if (typeof data.boardSize === "number" && data.boardSize > 0) {
+            setBoardSize(data.boardSize);
+          }
           setConnection("online");
           setClockOffset(data.serverTime - Date.now());
           setOnlineRoom(null);
@@ -167,6 +171,7 @@ export function useCaroSocket(onError: (message: string) => void) {
     serverHistory,
     leaderboard,
     profileId,
+    boardSize,
     clockOffset,
     invitation,
     setInvitation,

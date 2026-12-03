@@ -49,15 +49,25 @@
 .auth-form label { margin-top: 3px; color: #29435f; font-size: 12px; font-weight: 750; }
 .auth-form input { width: 100%; min-height: 47px; padding: 12px 14px; border: 1px solid #d8e4f1; border-radius: 13px; background: #f9fbfe; color: #1d324e; }
 .auth-form input:focus { outline: none; border-color: #0a84ff; box-shadow: 0 0 0 3px rgb(10 132 255 / 12%); }
+.auth-form input[aria-invalid="true"] { border-color: #dc2626; }
+.auth-form input[aria-invalid="true"]:focus { border-color: #dc2626; box-shadow: 0 0 0 3px rgb(220 38 38 / 12%); }
 .auth-form small, .auth-profile small { color: #7d8ba0; font-size: 11px; line-height: 1.5; }
 .auth-form .button { margin-top: 15px; }
 .auth-error { margin: 8px 0 0; padding: 10px 12px; border: 1px solid #f5c6c6; border-radius: 12px; color: #ad3333; background: #fff2f2; font-size: 12px; }
+.auth-form .auth-error { margin: 4px 0 0; padding: 0; border: 0; border-radius: 0; color: #dc2626; background: transparent; line-height: 1.5; }
 .auth-profile { display: flex; align-items: center; flex-direction: column; gap: 8px; text-align: center; }
 .auth-profile-avatar { width: 62px; height: 62px; margin: 12px 0 5px; font-size: 25px; font-weight: 800; }
 .auth-profile strong { color: #233b58; font-size: 20px; }
 .auth-profile > span { color: #087cf4; font-size: 13px; font-weight: 700; }
 .auth-profile > p:not(.auth-error) { margin: 10px 0 15px; color: #72829a; font-size: 13px; line-height: 1.6; }
 .auth-profile .button { width: 100%; }
+.auth-profile-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; width: 100%; max-width: 320px; margin: 16px 0; }
+.auth-profile-stat { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 80px; padding: 12px 8px; border: 1px solid #e2e8f0; border-radius: 12px; background: #f8fafc; }
+.auth-profile-stat small { color: #64748b; font-size: 11px; font-weight: 600; line-height: 1.4; }
+.auth-profile-stat strong { color: #1e293b; font-size: 16px; line-height: 1.4; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.auth-profile-stat-score { border-color: #bbf7d0; background: #f0fdf4; }
+.auth-profile-stat-score small { color: #16a34a; }
+.auth-profile-stat-score strong { color: #15803d; }
 @media (max-width: 560px) {
   .topbar .account-button { min-height: 34px; max-width: 104px; padding-right: 8px; font-size: 10px; }
   .topbar .account-button-avatar { width: 26px; height: 26px; }
@@ -292,6 +302,23 @@ h1 > span { color: #0a84ff; font-weight: 780; }
 .matchmaking-kicker, .spectator-card svg { color: #d6edff; }
 .matchmaking-box p, .spectator-card span { color: #dfedff; }
 .matchmaking-box .button.secondary { color: white; }
+.connect-card .room-visibility-card { background: rgb(255 255 255 / 16%); border-color: rgb(255 255 255 / 32%); border-radius: 15px; }
+.connect-card .room-visibility-card p { color: #e6f3ff; }
+.connect-card .room-visibility-switch { background: rgb(8 42 96 / 20%); }
+.connect-card .room-visibility-switch button { color: #e2f1ff; }
+.connect-card .room-visibility-switch button.active { color: #0a66cc; background: white; }
+.right-tab-card { border-color: #e6ecf5; box-shadow: 0 8px 24px rgb(44 81 144 / 6%); }
+.right-tab-card .game-actions { border-top-color: #e8eef7; background: #fbfdff; }
+.right-tab-card .game-actions .text-button.primary-action { background: #e8f3ff; border-color: #cfe3fc; color: #0a74e6; }
+.right-tab-card .game-actions .text-button.primary-action:hover { background: #dcecff; }
+.player-clock-inline { color: #0a74e6; }
+.player-clock-inline.urgent { color: #d64558; }
+.right-tabs { background: #f6f9fe; border-bottom-color: #e8eef7; }
+.right-tab.active { color: #0a84ff; border-color: #dbe7f7; }
+.right-tab-badge { background: #eaf3ff; color: #0a84ff; }
+.right-tab.active .right-tab-badge { background: #0a84ff; color: #fff; }
+.match-move-row.is-active { border-color: #0a84ff; background: #eef6ff; box-shadow: 0 0 0 1px rgb(10 132 255 / 16%); }
+.inline-replay-live { background: #eaf3ff; border-color: #c8defc; color: #0a84ff; }
 
 .chat-heading > span.chat-live { color: #23895b; }
 .chat-heading h2 svg { color: #61a8f6; }

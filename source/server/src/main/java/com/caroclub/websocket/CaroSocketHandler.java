@@ -33,7 +33,7 @@ public class CaroSocketHandler extends TextWebSocketHandler {
         ConcurrentWebSocketSessionDecorator socket;
         RoomService.Connected connected;
         String authToken;
-        long connectedAt = System.currentTimeMillis(), windowStart = connectedAt;
+        long windowStart = System.currentTimeMillis();
         int count;
         boolean alive = true;
     }
@@ -73,7 +73,9 @@ public class CaroSocketHandler extends TextWebSocketHandler {
                 if (account == null) client.authToken = null;
                 client.connected = service.connect(token, payload -> send(client, payload),
                         () -> close(client, new CloseStatus(4001, "Session opened elsewhere")), profileToken,
-                        account == null ? null : account.profileId());
+                        account == null ? null : account.id(),
+                        account == null ? null : account.username(),
+                        account == null ? null : account.name());
             } else {
                 if (client.authToken != null && auth.fromToken(client.authToken) == null) {
                     close(client, new CloseStatus(4003, "Session expired")); return;
@@ -121,13 +123,6 @@ public class CaroSocketHandler extends TextWebSocketHandler {
     }
     static boolean requiresAccount(String type) {
         return "create".equals(type) || "join".equals(type) || "match".equals(type)
-                || "cancelMatch".equals(type) || "invite".equals(type) || "inviteResponse".equals(type)
-                || "spectate".equals(type);
-    }
-    @Scheduled(fixedDelay = 1000)
-    public void requireHello() {
-        long now = System.currentTimeMillis();
-        for (Client client : clients.values())
-            if (client.connected == null && now - client.connectedAt > 5000) close(client, POLICY);
+                || "cancelMatch".equals(type) || "invite".equals(type) || "inviteResponse".equals(type);
     }
 }

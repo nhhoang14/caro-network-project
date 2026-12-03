@@ -22,7 +22,6 @@ export default function InvitePanel({
   const [qr, setQr] = useState("");
   const [loaded, setLoaded] = useState(false);
   const [qrError, setQrError] = useState(false);
-  const selectedOrigin = origins.find((item) => item.url === selected);
   const inviteUrl = selected
     ? `${selected}/?room=${encodeURIComponent(roomId)}`
     : "";
@@ -167,21 +166,10 @@ export default function InvitePanel({
             >
               {inviteUrl}
             </a>
-            <p className="qr-help">
-              {selectedOrigin?.kind === "lan"
-                ? "Điện thoại và máy tính phải cùng Wi-Fi. Quét bằng Camera hoặc Zalo, rồi nhập tên để vào phòng."
-                : "Điện thoại mở link Internet này, nhập tên rồi vào phòng. Server và địa chỉ public cần tiếp tục hoạt động."}
-            </p>
             <button className="button white full" onClick={copy}>
               Sao chép link mời
             </button>
           </>
-        )}
-        {selectedOrigin?.kind === "lan" && (
-          <p className="qr-network-note">
-            Dùng 4G/5G hoặc Wi-Fi khác? Cần hosting hoặc tunnel để có link
-            Internet.
-          </p>
         )}
       </div>
     </>
