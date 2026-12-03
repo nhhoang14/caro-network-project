@@ -10,6 +10,7 @@ import com.caroclub.model.Room;
 import com.caroclub.model.User;
 import com.caroclub.repository.HistoryStore;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -24,10 +25,12 @@ import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.function.LongSupplier;
+import java.util.function.Supplier;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -45,6 +48,12 @@ public class RoomService {
             "roomVisibility");
     private final HistoryStore history;
     private final LongSupplier clock;
+    private static final ObjectMapper WIRE_JSON = new ObjectMapper();
+    private final Executor deliveryExecutor;
+    private final ExecutorService ownedDeliveryExecutor;
+    private final Map<String, OutboundConnection> deliveries = new LinkedHashMap<>();
+    private final ThreadLocal<Set<OutboundConnection>> outbound = new ThreadLocal<>();
+    private final ThreadLocal<List<Runnable>> completedMatches = new ThreadLocal<>();
     private final SecureRandom random = new SecureRandom();
     private final Map<String, User> sessions = new LinkedHashMap<>();
     private final Map<String, User> accountUsers = new LinkedHashMap<>();
@@ -54,20 +63,27 @@ public class RoomService {
     private final Executor historyExecutor;
     private final ExecutorService managedHistoryExecutor;
 
-    private record StatsRecipient(String userId, List<User.Connection> connections) {}
+    private record StatsRecipient(String userId, List<OutboundConnection> connections) {}
 
     @Autowired
     public RoomService(HistoryStore history) {
-        this(history, System::currentTimeMillis, newHistoryExecutor());
+        this(history, System::currentTimeMillis, Executors.newVirtualThreadPerTaskExecutor(), newHistoryExecutor(), true);
     }
 
     public RoomService(HistoryStore history, LongSupplier clock) {
-        this(history, clock, Runnable::run);
+        this(history, clock, Executors.newVirtualThreadPerTaskExecutor(), Runnable::run, true);
     }
 
-    private RoomService(HistoryStore history, LongSupplier clock, Executor historyExecutor) {
+    public RoomService(HistoryStore history, LongSupplier clock, Executor deliveryExecutor) {
+        this(history, clock, deliveryExecutor, Runnable::run, false);
+    }
+
+    private RoomService(HistoryStore history, LongSupplier clock, Executor deliveryExecutor,
+            Executor historyExecutor, boolean ownsDelivery) {
         this.history = history;
         this.clock = clock;
+        this.deliveryExecutor = deliveryExecutor;
+        this.ownedDeliveryExecutor = ownsDelivery ? (ExecutorService) deliveryExecutor : null;
         this.historyExecutor = historyExecutor;
         this.managedHistoryExecutor = historyExecutor instanceof ExecutorService executor ? executor : null;
     }
@@ -80,9 +96,27 @@ public class RoomService {
         }, new ThreadPoolExecutor.CallerRunsPolicy());
     }
 
+    private <T> T withStateLock(Supplier<T> operation) {
+        if (Thread.holdsLock(this)) return operation.get();
+        Set<OutboundConnection> batch = new LinkedHashSet<>();
+        List<Runnable> persistence = new ArrayList<>();
+        try {
+            synchronized (this) {
+                outbound.set(batch);
+                completedMatches.set(persistence);
+                try { return operation.get(); }
+                finally { outbound.remove(); completedMatches.remove(); }
+            }
+        } finally {
+            for (OutboundConnection connection : batch) connection.dispatch(deliveryExecutor);
+            for (Runnable task : persistence) historyExecutor.execute(task);
+        }
+    }
+
     @PreDestroy
-    public void shutdownHistoryExecutor() {
+    public void destroy() {
         if (managedHistoryExecutor != null) managedHistoryExecutor.shutdown();
+        if (ownedDeliveryExecutor != null) ownedDeliveryExecutor.shutdownNow();
     }
 
     private long now() {
@@ -103,16 +137,21 @@ public class RoomService {
         return java.util.HexFormat.of().formatHex(bytes);
     }
 
-    public synchronized Connected connect(String token, Consumer<Object> send, Runnable close, String profileToken) {
+    public Connected connect(String token, Consumer<Object> send, Runnable close, String profileToken) {
         return connect(token, send, close, profileToken, null, null, null);
     }
 
-    public synchronized Connected connect(String token, Consumer<Object> send, Runnable close, String profileToken,
+    public Connected connect(String token, Consumer<Object> send, Runnable close, String profileToken,
             String accountUserId) {
         return connect(token, send, close, profileToken, accountUserId, null, null);
     }
 
-    public synchronized Connected connect(String token, Consumer<Object> send, Runnable close, String profileToken,
+    public Connected connect(String token, Consumer<Object> send, Runnable close, String profileToken,
+            String accountUserId, String username, String accountName) {
+        return withStateLock(() -> connectLocked(token, send, close, profileToken, accountUserId, username, accountName));
+    }
+
+    private Connected connectLocked(String token, Consumer<Object> send, Runnable close, String profileToken,
             String accountUserId, String username, String accountName) {
         User user = token == null ? null : sessions.get(token);
         if (accountUserId != null && accountUsers.containsKey(accountUserId))
@@ -123,6 +162,9 @@ public class RoomService {
             user = new User();
             user.token = randomToken();
         }
+        // Expire the old seat before marking the user online, even before the next tick.
+        if (!user.online() && user.roomId != null && now() - user.lastSeen >= RECONNECT_MS)
+            leave(user);
         boolean switchingIdentity = !Objects.equals(user.accountUserId, accountUserId);
         if (switchingIdentity && user.roomId != null)
             leave(user);
@@ -135,6 +177,8 @@ public class RoomService {
         sessions.putIfAbsent(user.token, user);
         String connectionId = UUID.randomUUID().toString();
         user.connections.put(connectionId, new User.Connection(send, close));
+        OutboundConnection connection = new OutboundConnection(send, close);
+        deliveries.put(connectionId, connection);
         user.lastSeen = now();
         if (switchingIdentity) {
             user.id = accountUserId == null ? user.guestId : accountUserId;
@@ -147,14 +191,14 @@ public class RoomService {
             user.name = nonBlank(accountName, username);
         }
         history.rememberUser(user);
-        send.accept(map("type", "welcome", "id", user.id, "name", user.name, "token", user.token, "serverTime", now(),
+        enqueue(connection, map("type", "welcome", "id", user.id, "name", user.name, "token", user.token, "serverTime", now(),
                 "profileToken", null, "profileId", user.id,
                 "boardSize", GameRules.SIZE));
         Room room = rooms.get(user.roomId);
         if (room != null) {
             if (!room.bot && "player".equals(user.role) && "playing".equals(room.status)
-                    && room.players.stream().allMatch(User::online)) {
-                startTurnTimer(room, room.remaining == null ? TURN_MS : room.remaining);
+                    && room.remaining != null && room.players.stream().allMatch(User::online)) {
+                startTurnTimer(room, room.remaining);
             }
             if (!room.bot && !room.isPrivate && "waiting".equals(room.status)
                     && room.players.size() == 1 && room.players.getFirst().id.equals(user.id)) {
@@ -174,8 +218,17 @@ public class RoomService {
     }
 
     private void send(User user, Object payload) {
-        for (User.Connection connection : List.copyOf(user.connections.values()))
-            connection.send().accept(payload);
+        JsonNode snapshot = WIRE_JSON.valueToTree(payload);
+        for (String connectionId : user.connections.keySet()) {
+            OutboundConnection connection = deliveries.get(connectionId);
+            connection.enqueue(snapshot);
+            outbound.get().add(connection);
+        }
+    }
+
+    private void enqueue(OutboundConnection connection, Object payload) {
+        connection.enqueue(WIRE_JSON.valueToTree(payload));
+        outbound.get().add(connection);
     }
 
     private void error(User user, String message) {
@@ -317,21 +370,23 @@ public class RoomService {
 
     private void persistFinishedMatch(Match match) {
         if (match == null) return;
-        historyExecutor.execute(() -> {
+        Runnable task = () -> {
             try {
                 history.record(match);
                 broadcastUpdatedStats();
             } catch (RuntimeException e) {
                 log.error("Không thể lưu trận hoặc cập nhật thống kê cho ván {}.", match.id, e);
             }
-        });
+        };
+        completedMatches.get().add(task);
     }
 
     private void broadcastUpdatedStats() {
         List<StatsRecipient> recipients;
         synchronized (this) {
             recipients = users().stream().filter(User::online)
-                    .map(user -> new StatsRecipient(user.accountUserId, List.copyOf(user.connections.values())))
+                    .map(user -> new StatsRecipient(user.accountUserId,
+                            user.connections.keySet().stream().map(deliveries::get).toList()))
                     .toList();
         }
         List<Map<String, Object>> leaderboard = history.leaderboard();
@@ -340,9 +395,10 @@ public class RoomService {
                     ? List.of()
                     : history.personal(recipient.userId());
             Object payload = map("type", "stats", "history", userHistory, "leaderboard", leaderboard);
-            for (User.Connection connection : recipient.connections()) {
-                connection.send().accept(payload);
-            }
+            withStateLock(() -> {
+                for (OutboundConnection connection : recipient.connections()) enqueue(connection, payload);
+                return null;
+            });
         }
     }
 
@@ -490,7 +546,11 @@ public class RoomService {
         return value.length() > 24 ? value.substring(0, 24) : value;
     }
 
-    public synchronized void handle(User user, JsonNode data) {
+    public void handle(User user, JsonNode data) {
+        withStateLock(() -> { handleLocked(user, data); return null; });
+    }
+
+    private void handleLocked(User user, JsonNode data) {
         if (data == null || !data.isObject() || !data.path("type").isTextual()) {
             error(user, "Yêu cầu không hợp lệ.");
             return;
@@ -991,9 +1051,14 @@ public class RoomService {
         }
     }
 
-    public synchronized void disconnect(User user, String connectionId) {
-        if (user.connections.remove(connectionId) == null)
-            return;
+    public void disconnect(User user, String connectionId) {
+        withStateLock(() -> { disconnectLocked(user, connectionId); return null; });
+    }
+
+    private void disconnectLocked(User user, String connectionId) {
+        if (user.connections.remove(connectionId) == null) return;
+        OutboundConnection connection = deliveries.remove(connectionId);
+        if (connection != null) connection.discard();
         user.lastSeen = now();
         if (user.online())
             return;
@@ -1014,7 +1079,11 @@ public class RoomService {
     }
 
     @Scheduled(fixedDelay = 250)
-    public synchronized void tick() {
+    public void tick() {
+        withStateLock(() -> { tickLocked(); return null; });
+    }
+
+    private void tickLocked() {
         invitations.values().removeIf(inv -> now() > inv.expiresAt);
         for (User user : users()) {
             if (!user.online() && now() - user.lastSeen >= RECONNECT_MS && user.roomId != null)

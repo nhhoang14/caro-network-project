@@ -14,13 +14,19 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.time.Duration;
 import org.junit.jupiter.api.Test;
 
 class RoomServiceTest {
     private final ObjectMapper json = new ObjectMapper();
     private final FakeHistory history = new FakeHistory();
     private final AtomicLong clock = new AtomicLong(1_000);
-    private final RoomService service = new RoomService(history, clock::get);
+    // Direct delivery keeps ordinary state tests deterministic; production uses asynchronous delivery.
+    private final RoomService service = new RoomService(history, clock::get, Runnable::run);
     private final Map<String, String> accountIds = new HashMap<>();
 
     private Client connect(String token) {
@@ -81,6 +87,93 @@ class RoomServiceTest {
                     .map(m -> Map.<String, Object>of("id", m.id)).toList();
         }
         @Override public List<Map<String, Object>> leaderboard() { return List.of(); }
+    }
+
+    @Test void extraConnectionDoesNotExtendAnActiveTurn() throws Exception {
+        Client x = connect(null), o = connect(null);
+        send(x, "{\"type\":\"create\"}");
+        String room = latest(x, "room").path("room").path("id").asText();
+        send(o, "{\"type\":\"join\",\"roomId\":\"" + room + "\"}");
+        long deadline = latest(o, "room").path("room").path("deadline").asLong();
+        clock.addAndGet(14_000);
+        Client extra = connect(x.user.token);
+        assertEquals(deadline, latest(extra, "room").path("room").path("deadline").asLong());
+        service.disconnect(x.user, x.connectionId);
+        assertEquals(deadline, latest(o, "room").path("room").path("deadline").asLong());
+    }
+
+    @Test void reconnectResumesOnlyTheRemainingTime() throws Exception {
+        Client x = connect(null), o = connect(null);
+        send(x, "{\"type\":\"create\"}");
+        String room = latest(x, "room").path("room").path("id").asText();
+        send(o, "{\"type\":\"join\",\"roomId\":\"" + room + "\"}");
+        clock.addAndGet(4_000);
+        service.disconnect(x.user, x.connectionId);
+        clock.addAndGet(20_000);
+        Client resumed = connect(x.user.token);
+        assertEquals(clock.get() + RoomService.TURN_MS - 4_000, latest(resumed, "room").path("room").path("deadline").asLong());
+        assertEquals(RoomService.PLAYER_TOTAL_MS - 4_000,
+                latest(resumed, "room").path("room").path("totalRemainingX").asLong());
+        assertEquals(RoomService.PLAYER_TOTAL_MS,
+                latest(resumed, "room").path("room").path("totalRemainingO").asLong());
+    }
+
+    @Test void reconnectAtExpiryLosesTheSeatEvenBeforeTick() throws Exception {
+        Client x = connect(null), o = connect(null);
+        send(x, "{\"type\":\"create\"}");
+        String room = latest(x, "room").path("room").path("id").asText();
+        send(o, "{\"type\":\"join\",\"roomId\":\"" + room + "\"}");
+        service.disconnect(x.user, x.connectionId);
+        clock.addAndGet(RoomService.RECONNECT_MS);
+        Client resumed = connect(x.user.token);
+        assertNull(resumed.user.roomId);
+        assertEquals("finished", latest(o, "room").path("room").path("status").asText());
+        assertEquals(o.user.id, latest(o, "room").path("room").path("winner").asText());
+        service.tick();
+        assertEquals(1, history.matches.size());
+    }
+
+    @Test void slowTransportDoesNotBlockOtherClientsOrTimerAndSnapshotsStayStable() throws Exception {
+        RoomService async = new RoomService(history, clock::get);
+        CountDownLatch blocked = new CountDownLatch(1), release = new CountDownLatch(1);
+        BlockingQueue<JsonNode> slowRooms = new LinkedBlockingQueue<>(), fastEvents = new LinkedBlockingQueue<>();
+        try {
+            var slow = async.connect(null, payload -> {
+                JsonNode event = json.valueToTree(payload);
+                if ("room".equals(event.path("type").asText())) {
+                    blocked.countDown();
+                    try { release.await(); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+                    slowRooms.add(event);
+                }
+            }, () -> {}, null, "slow-account", "slow_user", "Slow");
+            async.handle(slow.user(), json.readTree("{\"type\":\"create\"}"));
+            assertTrue(blocked.await(3, TimeUnit.SECONDS));
+            var fast = async.connect(null, payload -> fastEvents.add(json.valueToTree(payload)), () -> {}, null,
+                    "fast-account", "fast_user", "Fast");
+            String roomId = slow.user().roomId;
+            assertTimeoutPreemptively(Duration.ofSeconds(2), () -> {
+                async.handle(fast.user(), json.readTree("{\"type\":\"join\",\"roomId\":\"" + roomId + "\"}"));
+                clock.addAndGet(RoomService.TURN_MS + 1);
+                async.tick();
+            });
+            JsonNode finished = null;
+            long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
+            while (System.nanoTime() < until) {
+                JsonNode event = fastEvents.poll(100, TimeUnit.MILLISECONDS);
+                if (event != null && "finished".equals(event.path("room").path("status").asText())) {
+                    finished = event; break;
+                }
+            }
+            assertNotNull(finished, "Fast client must receive timeout while the other sender is blocked");
+            release.countDown();
+            JsonNode original = slowRooms.poll(3, TimeUnit.SECONDS);
+            assertNotNull(original);
+            assertEquals("waiting", original.path("room").path("status").asText());
+            assertEquals(1, original.path("room").path("players").size());
+        } finally {
+            release.countDown();
+            async.destroy();
+        }
     }
 
     @Test void finishedGamePersistsMovesAndSendsReplayHistory() throws Exception {

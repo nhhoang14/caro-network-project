@@ -33,7 +33,7 @@ public class CaroSocketHandler extends TextWebSocketHandler {
         ConcurrentWebSocketSessionDecorator socket;
         RoomService.Connected connected;
         String authToken;
-        long connectedAt = System.currentTimeMillis(), windowStart = connectedAt;
+        long windowStart = System.currentTimeMillis();
         int count;
         boolean alive = true;
     }
@@ -124,11 +124,5 @@ public class CaroSocketHandler extends TextWebSocketHandler {
     static boolean requiresAccount(String type) {
         return "create".equals(type) || "join".equals(type) || "match".equals(type)
                 || "cancelMatch".equals(type) || "invite".equals(type) || "inviteResponse".equals(type);
-    }
-    @Scheduled(fixedDelay = 1000)
-    public void requireHello() {
-        long now = System.currentTimeMillis();
-        for (Client client : clients.values())
-            if (client.connected == null && now - client.connectedAt > 5000) close(client, POLICY);
     }
 }

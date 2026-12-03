@@ -13,8 +13,12 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketException;
 import java.nio.charset.StandardCharsets;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.DisposableBean;
@@ -33,9 +37,10 @@ public class TcpServer implements InitializingBean, DisposableBean {
     private final RoomService roomService;
     private final AuthService authService;
     private final ObjectMapper json;
-    private final ExecutorService threadPool = Executors.newCachedThreadPool();
+    private ExecutorService threadPool;
+    private final Set<Socket> activeSockets = ConcurrentHashMap.newKeySet();
     private ServerSocket serverSocket;
-    private volatile boolean running = true;
+    private volatile boolean running;
 
     public TcpServer(@Value("${tcp.port:3001}") int port, RoomService roomService, AuthService authService, ObjectMapper json) {
         this.port = port;
@@ -54,17 +59,37 @@ public class TcpServer implements InitializingBean, DisposableBean {
         stop();
     }
 
-    public void start() {
+    public synchronized void start() {
+        if (running) return;
+        try {
+            serverSocket = new ServerSocket(port);
+        } catch (IOException e) {
+            throw new IllegalStateException("Không thể mở TCP ServerSocket trên cổng " + port, e);
+        }
+        running = true;
+        threadPool = Executors.newCachedThreadPool();
+        ServerSocket listener = serverSocket;
+        ExecutorService workers = threadPool;
         threadPool.submit(() -> {
             try {
-                serverSocket = new ServerSocket(port);
-                log.info("TCP Socket Server đã khởi động thành công trên cổng {}", port);
-                while (running) {
+                log.info("TCP Socket Server đã khởi động thành công trên cổng {}", listener.getLocalPort());
+                while (running && !listener.isClosed()) {
                     try {
-                        Socket clientSocket = serverSocket.accept();
-                        threadPool.submit(new ClientHandler(clientSocket));
+                        Socket clientSocket = listener.accept();
+                        activeSockets.add(clientSocket);
+                        if (!running) {
+                            closeSocket(clientSocket);
+                            activeSockets.remove(clientSocket);
+                            break;
+                        }
+                        try {
+                            workers.submit(new ClientHandler(clientSocket));
+                        } catch (RejectedExecutionException e) {
+                            closeSocket(clientSocket);
+                            activeSockets.remove(clientSocket);
+                        }
                     } catch (SocketException se) {
-                        if (!running) break;
+                        if (!running || listener.isClosed()) break;
                         log.warn("Lỗi accept TCP client: {}", se.getMessage());
                     }
                 }
@@ -74,12 +99,25 @@ public class TcpServer implements InitializingBean, DisposableBean {
         });
     }
 
-    public void stop() {
+    public synchronized void stop() {
         running = false;
         try {
             if (serverSocket != null && !serverSocket.isClosed()) serverSocket.close();
         } catch (IOException ignored) {}
-        threadPool.shutdownNow();
+        activeSockets.forEach(TcpServer::closeSocket);
+        if (threadPool != null) {
+            threadPool.shutdownNow();
+            try { threadPool.awaitTermination(2, TimeUnit.SECONDS); }
+            catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        }
+    }
+
+    int localPort() {
+        return serverSocket.getLocalPort();
+    }
+
+    private static void closeSocket(Socket socket) {
+        try { socket.close(); } catch (IOException ignored) { }
     }
 
     private final class ClientHandler implements Runnable {
@@ -150,6 +188,7 @@ public class TcpServer implements InitializingBean, DisposableBean {
             } catch (Exception e) {
                 // Connection closed or error
             } finally {
+                activeSockets.remove(socket);
                 if (connected != null) {
                     roomService.disconnect(connected.user(), connected.connectionId());
                 }

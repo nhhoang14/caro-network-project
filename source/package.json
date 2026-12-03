@@ -7,11 +7,12 @@
     "dev": "concurrently -k \"npm run dev:server\" \"npm run dev:client:wait\"",
     "dev:client": "vite --config client/vite.config.ts",
     "dev:client:wait": "node scripts/wait-for-server.mjs && npm run dev:client",
-    "dev:server": "mvn -f server/pom.xml spring-boot:run",
+    "dev:server": "node scripts/start-server.mjs",
     "build": "tsc --noEmit -p client/tsconfig.json && vite build --config client/vite.config.ts",
-    "start": "npm run build && mvn -f server/pom.xml spring-boot:run",
+    "start": "npm run build && node scripts/start-server.mjs",
     "check": "npm run build && npm test",
-    "test": "mvn -f server/pom.xml test",
+    "test": "npm run test:tcp && mvn -f server/pom.xml test",
+    "test:tcp": "node --test client/tcp-framing.test.mjs",
     "tcp": "node client/tcp-client.mjs"
   },
   "dependencies": {

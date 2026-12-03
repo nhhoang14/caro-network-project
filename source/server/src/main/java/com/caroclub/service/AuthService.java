@@ -82,12 +82,13 @@ public class AuthService {
     private LoginResult issue(User user) {
         String token = randomToken();
         AuthSession session = new AuthSession(digest(token), user.id, Date.from(java.time.Instant.now().plus(SESSION_LIFETIME)));
-        memorySessions.put(session.id, session);
         try {
             mongo.insert(session);
         } catch (Exception e) {
-            log.warn("Lưu session vào MongoDB thất bại, lưu In-Memory: {}", e.getMessage());
+            log.warn("Không thể lưu phiên đăng nhập: {}", e.getMessage());
+            throw new AuthError(503, "Chưa lưu được phiên đăng nhập. Vui lòng thử lại khi kết nối dữ liệu ổn định.");
         }
+        memorySessions.put(session.id, session);
         return new LoginResult(view(user), token);
     }
 
@@ -103,23 +104,26 @@ public class AuthService {
         } catch (AuthError ae) {
             throw ae;
         } catch (Exception e) {
-            log.warn("Kiểm tra username MongoDB thất bại, kiểm tra In-Memory: {}", e.getMessage());
+            log.warn("Không thể kiểm tra tài khoản MongoDB: {}", e.getMessage());
+            throw new AuthError(503, "Chưa kết nối được cơ sở dữ liệu. Vui lòng thử lại sau.");
         }
 
         User newUser = new User(UUID.randomUUID().toString(), user, PASSWORDS.encode(password), user);
 
-        memoryUsers.put(user, newUser);
-
+        boolean userInserted = false;
         try {
             mongo.insert(newUser);
+            userInserted = true;
             mongo.insert(new UserDetail(newUser.id));
         } catch (org.springframework.dao.DuplicateKeyException e) {
-            memoryUsers.remove(user);
-            try { mongo.remove(newUser); } catch (Exception ignored) {}
+            if (userInserted) try { mongo.remove(newUser); } catch (Exception ignored) {}
             throw new AuthError(409, "Tên tài khoản đã được sử dụng.");
         } catch (Exception e) {
-            log.warn("Lưu user vào MongoDB thất bại, lưu In-Memory: {}", e.getMessage());
+            if (userInserted) try { mongo.remove(newUser); } catch (Exception ignored) {}
+            log.warn("Không thể lưu tài khoản MongoDB: {}", e.getMessage());
+            throw new AuthError(503, "Chưa lưu được tài khoản. Vui lòng thử lại sau.");
         }
+        memoryUsers.put(user, newUser);
         return issue(newUser);
     }
 

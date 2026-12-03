@@ -1,5 +1,6 @@
 import net from "node:net";
 import readline from "node:readline";
+import { encodeFrame, FrameDecoder } from "./tcp-framing.mjs";
 
 const TCP_PORT = Number(process.env.TCP_PORT || 3001);
 const TCP_HOST = process.env.TCP_HOST || "127.0.0.1";
@@ -15,39 +16,37 @@ const socket = net.createConnection({ port: TCP_PORT, host: TCP_HOST }, () => {
   send({ type: "hello", ...(authToken ? { authToken } : {}) });
 });
 
-let buffer = Buffer.alloc(0);
 let currentRoom = null;
 let myUserId = null;
 let myName = "Người chơi";
 let boardSize = 15;
 
 function send(payload) {
-  const jsonStr = JSON.stringify(payload);
-  const data = Buffer.from(jsonStr, "utf-8");
-  const header = Buffer.alloc(4);
-  header.writeInt32BE(data.length, 0);
-  socket.write(Buffer.concat([header, data]));
+  try { socket.write(encodeFrame(payload)); }
+  catch (error) { console.error("[TCP] Không gửi được frame:", error.message); }
 }
 
+const decoder = new FrameDecoder((body) => handleMessage(JSON.parse(body.toString("utf8"))));
 socket.on("data", (chunk) => {
-  buffer = Buffer.concat([buffer, chunk]);
-  while (buffer.length >= 4) {
-    const len = buffer.readInt32BE(0);
-    if (buffer.length < 4 + len) break;
-    const body = buffer.subarray(4, 4 + len);
-    buffer = buffer.subarray(4 + len);
-    try {
-      const msg = JSON.parse(body.toString("utf-8"));
-      handleMessage(msg);
-    } catch (e) {
-      console.error("[TCP] Lỗi parse frame JSON:", e.message);
-    }
+  try { decoder.push(chunk); }
+  catch (error) {
+    console.error("[TCP] Lỗi giao thức:", error.message);
+    process.exitCode = 1;
+    socket.destroy();
+  }
+});
+
+socket.on("end", () => {
+  try { decoder.end(); }
+  catch (error) {
+    console.error("[TCP] Lỗi giao thức:", error.message);
+    process.exitCode = 1;
   }
 });
 
 socket.on("close", () => {
   console.log("\n[TCP] Kết nối tới server đã đóng. Nhấn Ctrl+C để thoát.");
-  process.exit(0);
+  process.exit(process.exitCode || 0);
 });
 
 socket.on("error", (err) => {

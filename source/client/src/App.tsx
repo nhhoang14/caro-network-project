@@ -5,10 +5,15 @@ import {
   type FormEvent,
 } from "react";
 import OnlinePanel from "./OnlinePanel";
+import InvitePanel from "./InvitePanel";
 import ReplayPanel, { type Replay } from "./ReplayPanel";
+import GameCard from "./components/GameCard";
+import MatchMovePanel from "./components/MatchMovePanel";
 import { Icon, Mark } from "./components/GamePrimitives";
 import { useCaroSocket } from "./hooks/useCaroSocket";
 import { loadStored, saveStored } from "./lib/storage";
+import { localHistoryWithoutServerDuplicates, serverMatchMode } from "./lib/matchHistory";
+import { validateAuth, type AuthField, type AuthFieldErrors } from "./lib/authValidation";
 import GamePage from "./pages/GamePage";
 import OnlineSetupPage from "./pages/OnlineSetupPage";
 import { authenticate, endSession, getCurrentAccount } from "./services/authApi";
@@ -24,8 +29,11 @@ export default function App() {
   const [authMode, setAuthMode] = useState<"login" | "register">("login");
   const [authUsername, setAuthUsername] = useState("");
   const [authPassword, setAuthPassword] = useState("");
+  const [authPasswordConfirm, setAuthPasswordConfirm] = useState("");
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState("");
+  const [authFieldErrors, setAuthFieldErrors] = useState<AuthFieldErrors>({});
+
   const [replaySource, setReplaySource] = useState<Replay | null>(null);
   const [code, setCode] = useState(
     () =>
@@ -42,6 +50,9 @@ export default function App() {
   const [chat, setChat] = useState("");
   const [toast, setToast] = useState("");
   const [dialog, setDialog] = useState<Dialog>(null);
+  useEffect(() => {
+    setAuthFieldErrors({});
+  }, [authMode, dialog]);
   const [renameInput, setRenameInput] = useState("");
   const [sound, setSound] = useState(() => loadStored("caro-sound", false));
   const [history, setHistory] = useState<HistoryItem[]>([]);
@@ -164,9 +175,25 @@ export default function App() {
       });
     return () => { active = false; };
   }, []);
+  function editAuthField(field: AuthField, value: string) {
+    if (field === "username") setAuthUsername(value);
+    else if (field === "password") setAuthPassword(value);
+    else setAuthPasswordConfirm(value);
+    setAuthFieldErrors({});
+    setAuthError("");
+  }
+
   async function submitAuth(event: FormEvent) {
     event.preventDefault();
+    if (authBusy) return;
     if (isOnline) { setAuthError("Hãy rời phòng trước khi đổi tài khoản."); return; }
+    const errors = validateAuth(authMode, authUsername, authPassword, authPasswordConfirm);
+    setAuthFieldErrors(errors);
+    const message = Object.values(errors)[0];
+    if (message) {
+      setAuthError(message);
+      return;
+    }
     setAuthBusy(true);
     setAuthError("");
     try {
@@ -183,11 +210,20 @@ export default function App() {
       }
       resetServerData();
       setAuthPassword("");
+      setAuthPasswordConfirm("");
       setDialog(null);
       reconnect();
       notify(authMode === "register" ? "Đã tạo tài khoản và đăng nhập." : "Đăng nhập thành công.");
     } catch (error) {
-      setAuthError(error instanceof Error ? error.message : "Không thể kết nối server.");
+      const message = error instanceof Error ? error.message : "Không thể kết nối server.";
+      setAuthError(message);
+      if (/Tên tài khoản đã|Tên tài khoản cần/.test(message)) {
+        setAuthFieldErrors({ username: message });
+      } else if (/Mật khẩu cần/.test(message)) {
+        setAuthFieldErrors({ password: message });
+      } else if (/Tên tài khoản hoặc mật khẩu không đúng/.test(message)) {
+        setAuthFieldErrors({ username: message, password: message });
+      }
     } finally { setAuthBusy(false); }
   }
   async function logout() {
@@ -312,6 +348,7 @@ export default function App() {
     const effectiveWinner = isZeroMoveTimeout ? null : room.winner;
     const item = {
       id,
+      roundId: room.round,
       opponent: opponent?.name || (isOnline ? "Đối thủ" : "Caro Bot"),
       result: !effectiveWinner ? "Hòa" : effectiveWinner === me ? "Thắng" : "Thua",
       moves: room.moves.length,
@@ -504,6 +541,7 @@ export default function App() {
         ?.focus();
     }
   }
+  const localOnlyHistory = localHistoryWithoutServerDuplicates(history, serverHistory);
   const isZeroMoveTimeout =
     room.status === "finished" &&
     room.reason === "timeout" &&
@@ -596,22 +634,36 @@ export default function App() {
             <span className="nav-text">Cách chơi</span>
           </button>
         </nav>
-        <div
+        {account ? <div
           className="sidebar-bottom"
           style={{ cursor: "pointer" }}
           onClick={() => {
             setAuthError("");
             setDialog("auth");
           }}
-          title={account ? "Hồ sơ cá nhân & Đổi tên, Đăng xuất" : "Đăng nhập tài khoản"}
+          title="Hồ sơ cá nhân & Đổi tên, Đăng xuất"
         >
-          <div className="avatar">{account ? account.name.charAt(0).toUpperCase() : "K"}</div>
+          <div className="avatar">{account.name.charAt(0).toUpperCase()}</div>
           <div>
-            <strong>{account ? account.name : "Khách"}</strong>
-            <span>{account ? `@${account.username}` : "Đang chơi với tư cách Khách"}</span>
+            <strong>{account.name}</strong>
+            <span>@{account.username}</span>
           </div>
           <span className="green-dot" />
-        </div>
+        </div> : <div className="sidebar-bottom">
+          <button
+            className="button primary full"
+            type="button"
+            aria-label="Đăng nhập"
+            onClick={() => {
+              setAuthMode("login");
+              setAuthError("");
+              setDialog("auth");
+            }}
+          >
+            <Icon name="user" size={18} />
+            <span className="nav-text">Đăng nhập</span>
+          </button>
+        </div>}
       </aside>
 
       <div className="workspace">
@@ -624,7 +676,6 @@ export default function App() {
               <h1>
                 Một nước cờ. <span>Một kết nối.</span>
               </h1>
-              <p>Một không gian chiến thuật để chơi, xem và kết nối cùng bạn bè.</p>
             </div>
             {playMode === "online" && playerReady && (
               <button
@@ -647,13 +698,13 @@ export default function App() {
               <Icon name="link" size={20} /><span>Đấu online<small>Tạo phòng, mời bạn bằng QR</small></span>
             </button>
           </div>
-          <p>{playMode === "practice"
+          {(playMode === "practice" || isSpectator || isOnline) && <p>{playMode === "practice"
             ? "Bạn cầm X và đi trước. Bấm vào ô trống để đánh, Caro Bot sẽ tự đáp lại."
             : isSpectator
               ? `Bạn đang xem trực tiếp phòng #${room.id} cùng ${room.spectators || 0} khán giả.`
               : isOnline
                 ? "Bạn đang ở phòng online. Chọn Đấu với máy để chuyển sang luyện tập."
-                : "Tạo phòng riêng, ghép trận hoặc nhập mã phòng để chơi cùng bạn bè."}</p>
+                : null}</p>}
         </section>
         {playMode === "online" && account && !isOnline && invitedRoom && (
             <section
@@ -1164,16 +1215,16 @@ export default function App() {
                 <strong style={{ fontSize: 18, display: "block", color: "#1e293b" }}>{account.name}</strong>
                 <span style={{ color: "#64748b", fontSize: 13, display: "block", marginTop: 2 }}>@{account.username}</span>
 
-                <div style={{ display: "flex", gap: 12, margin: "16px 0", justifyContent: "center" }}>
-                  <div style={{ background: "#f0fdf4", border: "1px solid #bbf7d0", padding: "8px 16px", borderRadius: 12, flex: 1, maxWidth: 140 }}>
-                    <small style={{ color: "#16a34a", fontWeight: 600, display: "block", fontSize: 11 }}>Điểm online</small>
-                    <strong style={{ fontSize: 17, color: "#15803d" }}>
+                <div className="auth-profile-stats">
+                  <div className="auth-profile-stat auth-profile-stat-score">
+                    <small>Điểm online</small>
+                    <strong>
                       {Number(myScore ? (typeof myScore.score === "number" ? myScore.score : (myScore.wins * 1.0 + myScore.draws * 0.5)) : 0).toFixed(1)} đ
                     </strong>
                   </div>
-                  <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", padding: "8px 16px", borderRadius: 12, flex: 1, maxWidth: 140 }}>
-                    <small style={{ color: "#64748b", fontWeight: 600, display: "block", fontSize: 11 }}>Thành tích</small>
-                    <strong style={{ fontSize: 15, color: "#1e293b" }}>
+                  <div className="auth-profile-stat">
+                    <small>Thành tích</small>
+                    <strong>
                       {myScore?.wins ?? 0}T · {myScore?.played ?? 0} ván
                     </strong>
                   </div>
@@ -1201,19 +1252,33 @@ export default function App() {
               </div>
             ) : (
               <>
-                <p className="modal-description">Đăng nhập để lưu lịch sử đấu online theo tài khoản và tiếp tục trên thiết bị khác.</p>
                 <div className="auth-tabs" role="group" aria-label="Chọn cách vào tài khoản">
-                  <button className={authMode === "login" ? "active" : ""} onClick={() => { setAuthMode("login"); setAuthError(""); }} type="button">Đăng nhập</button>
-                  <button className={authMode === "register" ? "active" : ""} onClick={() => { setAuthMode("register"); setAuthError(""); }} type="button">Tạo tài khoản</button>
+                  <button className={authMode === "login" ? "active" : ""} onClick={() => { setAuthMode("login"); setAuthError(""); setAuthPasswordConfirm(""); }} type="button">Đăng nhập</button>
+                  <button className={authMode === "register" ? "active" : ""} onClick={() => { setAuthMode("register"); setAuthError(""); setAuthPasswordConfirm(""); }} type="button">Tạo tài khoản</button>
                 </div>
-                <form className="auth-form" onSubmit={submitAuth}>
+                <form className="auth-form" onSubmit={submitAuth} noValidate>
                   <label htmlFor="auth-username">Tên tài khoản</label>
-                  <input id="auth-username" value={authUsername} onChange={(event) => setAuthUsername(event.target.value)} autoComplete="username" minLength={3} maxLength={24} pattern="[A-Za-z0-9_]{3,24}" placeholder="Ví dụ: caro_player" required />
-                  <small>3–24 ký tự: chữ, số hoặc dấu gạch dưới.</small>
+                  <input id="auth-username" value={authUsername} onChange={(event) => editAuthField("username", event.target.value)} aria-invalid={Boolean(authFieldErrors.username)} aria-describedby={authFieldErrors.username ? "auth-form-error" : undefined} autoComplete="username" minLength={3} maxLength={24} pattern="[A-Za-z0-9_]{3,24}" placeholder="Nhập tên tài khoản" required />
                   <label htmlFor="auth-password">Mật khẩu</label>
-                  <input id="auth-password" type="password" value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} autoComplete={authMode === "register" ? "new-password" : "current-password"} minLength={authMode === "register" ? 8 : undefined} placeholder="Nhập mật khẩu" required />
-                  {authMode === "register" && <small>Ít nhất 8 ký tự. Thành tích chơi khách trước đây vẫn ở hồ sơ khách.</small>}
-                  {authError && <p className="auth-error" role="alert">{authError}</p>}
+                  <input id="auth-password" type="password" value={authPassword} onChange={(event) => editAuthField("password", event.target.value)} aria-invalid={Boolean(authFieldErrors.password)} aria-describedby={authFieldErrors.password ? "auth-form-error" : undefined} autoComplete={authMode === "register" ? "new-password" : "current-password"} minLength={authMode === "register" ? 8 : undefined} placeholder="Nhập mật khẩu" required />
+                  {authMode === "register" && (
+                    <>
+                      <label htmlFor="auth-password-confirm">Nhập lại mật khẩu</label>
+                      <input
+                        id="auth-password-confirm"
+                        type="password"
+                        value={authPasswordConfirm}
+                        onChange={(event) => editAuthField("confirm", event.target.value)}
+                        aria-invalid={Boolean(authFieldErrors.confirm)}
+                        aria-describedby={authFieldErrors.confirm ? "auth-form-error" : undefined}
+                        autoComplete="new-password"
+                        minLength={8}
+                        placeholder="Nhập lại mật khẩu"
+                        required
+                      />
+                    </>
+                  )}
+                  {authError && <p id="auth-form-error" className="auth-error" role="alert">{authError}</p>}
                   <button className="button primary full" type="submit" disabled={authBusy || isOnline}>{authBusy ? "Đang xử lý…" : authMode === "login" ? "Đăng nhập" : "Tạo tài khoản"}</button>
                   {isOnline && <small>Rời phòng hiện tại để đổi tài khoản.</small>}
                 </form>
@@ -1351,19 +1416,19 @@ export default function App() {
                 </div>
               ) : (
               <>
-                {serverHistory.length || history.some((item) => item.mode !== "Online") ? (
+                {serverHistory.length || localOnlyHistory.length ? (
                   <div className="history-list">
                     {serverHistory.map((match) => {
                       const opponent = match.players.find((p) => p.id !== profileId);
                       const result = !match.winner ? "Hòa" : match.winner === profileId ? "Thắng" : "Thua";
                       return <div className="history-row" key={match.id}>
                         <span className={`result-badge ${result === "Thắng" ? "win" : result === "Thua" ? "loss" : ""}`}>{result}</span>
-                        <div><strong>vs. {opponent?.name || "Đối thủ"}</strong><small>Online · {match.moves.length} nước đi</small></div>
+                        <div><strong>vs. {opponent?.name || "Đối thủ"}</strong><small>{serverMatchMode(match)} · {match.moves.length} nước đi</small></div>
                         <time>{new Date(match.at).toLocaleString("vi-VN", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</time>
                         <button className="button secondary" onClick={() => openReplay(match)}>Xem lại</button>
                       </div>;
                     })}
-                    {history.filter((item) => item.mode !== "Online").map((item) => (
+                    {localOnlyHistory.map((item) => (
                       <div className="history-row" key={item.id}>
                         <span
                           className={`result-badge ${item.result === "Thắng" ? "win" : item.result === "Thua" ? "loss" : ""}`}

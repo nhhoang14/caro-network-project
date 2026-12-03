@@ -55,6 +55,7 @@ export type OnlineUser = {
 
 export type HistoryItem = {
   id: string;
+  roundId?: string;
   opponent: string;
   result: string;
   moves: number;
