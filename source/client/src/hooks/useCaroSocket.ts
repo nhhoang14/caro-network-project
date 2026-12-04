@@ -109,6 +109,9 @@ export function useCaroSocket(onError: (message: string) => void) {
           setMatchingCount(data.matching || 0);
           if (data.users) setOnlineUsers(data.users);
         } else if (data.type === "room") {
+          if (typeof data.room.serverTime === "number") {
+            setClockOffset(data.room.serverTime - Date.now());
+          }
           setOnlineRoom(data.room);
           const offererId = data.room.drawOfferedBy;
           if (offererId && offererId !== userIdRef.current) {
