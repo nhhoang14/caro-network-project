@@ -923,13 +923,13 @@ public class RoomService {
             }
             if (!"playing".equals(room.status) || room.moves.isEmpty())
                 return;
-            int removeCount = "O".equals(room.moves.getLast().symbol()) && room.moves.size() >= 2 ? 2 : 1;
+            int removeCount = room.moves.getLast().step() % 2 == 0 && room.moves.size() >= 2 ? 2 : 1;
             for (int i = 0; i < removeCount; i++) {
                 room.moves.removeLast();
             }
             room.board = GameRules.emptyBoard();
             for (MatchMove move : room.moves) {
-                room.board.set(move.index(), move.symbol());
+                room.board.set(move.index(), move.step() % 2 == 1 ? "X" : "O");
             }
             room.turn = "X";
             room.botMoveAt = null;

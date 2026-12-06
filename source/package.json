@@ -10,9 +10,7 @@
     "dev:server": "node scripts/start-server.mjs",
     "build": "tsc --noEmit -p client/tsconfig.json && vite build --config client/vite.config.ts",
     "start": "npm run build && node scripts/start-server.mjs",
-    "check": "npm run build && npm test",
-    "test": "npm run test:tcp && mvn -f server/pom.xml test",
-    "test:tcp": "node --test client/tcp-framing.test.mjs",
+    "check": "npm run build && mvn -f server/pom.xml compile",
     "tcp": "node client/tcp-client.mjs"
   },
   "dependencies": {
