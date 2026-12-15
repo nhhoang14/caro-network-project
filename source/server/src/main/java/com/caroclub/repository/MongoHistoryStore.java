@@ -355,11 +355,6 @@ public class MongoHistoryStore implements HistoryStore {
             sc.computeMetrics(scores);
         }
 
-        // 4 tiêu chí ưu tiên theo đúng yêu cầu TS. Đặng Ngọc Hùng:
-        // 1. Tổng số điểm (giảm dần, Thắng: 1đ, Hòa: 0.5đ, Thua: 0đ)
-        // 2. Trung bình điểm của các đối thủ đã gặp (giảm dần)
-        // 3. Trung bình số nước đi trong các trận thắng (tăng dần)
-        // 4. Trung bình số nước đi trong các trận thua (giảm dần)
         return scores.values().stream()
                 .sorted((a, b) -> {
                     int c1 = Double.compare(b.score, a.score);

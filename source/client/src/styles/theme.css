@@ -102,10 +102,6 @@ h1 > span { color: #93e9db; font-weight: 700; }
 .matchmaking-box strong { font-size: 14px; }
 .matchmaking-box p { color: #c5e7de; font-size: 10px; line-height: 1.5; }
 .matchmaking-box .button.secondary { background: #ffffff20; border-color: #ffffff80; color: #fff; }
-.spectator-card { display: grid; gap: 7px; padding: 17px; margin: 16px 0; border: 1px solid #a1dbd06b; border-radius: 13px; background: #ffffff18; }
-.spectator-card svg { color: #89e7cf; }
-.spectator-card strong { font-size: 14px; }
-.spectator-card span { color: #c3e5dd; font-size: 11px; line-height: 1.6; }
 .leaderboard-list { display: grid; gap: 8px; max-height: 55vh; overflow: auto; }
 .leaderboard-row { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto auto; align-items: center; gap: 12px; border: 1px solid #e1ebec; border-radius: 12px; padding: 11px 13px; background: #fbfdfd; }
 .leaderboard-rank { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; color: #0a8d7e; background: #e2f6ee; font-weight: 800; font-size: 12px; }

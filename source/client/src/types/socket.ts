@@ -19,7 +19,6 @@ export type ClientCommand =
   | { type: "roomVisibility"; isPrivate: boolean }
   | { type: "match"; name: string }
   | { type: "cancelMatch" }
-  | { type: "spectate"; roomId: string }
   | { type: "move"; index: number }
   | { type: "undo" }
   | { type: "chat"; text: string }

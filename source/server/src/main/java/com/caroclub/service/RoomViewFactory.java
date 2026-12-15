@@ -38,12 +38,11 @@ final class RoomViewFactory {
                 "remaining", room.remaining, "turnStartedAt", room.turnStartedAt,
                 "totalRemainingX", room.totalRemainingX, "totalRemainingO", room.totalRemainingO,
                 "messages", room.messages, "rematch", new ArrayList<>(room.rematch),
-                "drawOfferedBy", room.drawOfferedBy, "spectators", room.spectators.size(),
-                "serverTime", serverTime);
+                "drawOfferedBy", room.drawOfferedBy, "serverTime", serverTime);
     }
 
     static Map<String, Object> lobbyRoom(Room room) {
         return map("id", room.id, "host", room.players.getFirst().name, "count", room.players.size(),
-                "status", room.status, "isPrivate", room.isPrivate, "spectators", room.spectators.size());
+                "status", room.status, "isPrivate", room.isPrivate);
     }
 }

@@ -9,7 +9,6 @@ type GamePageProps = {
   playMode: "practice" | "online";
   room: Room;
   isOnline: boolean;
-  isSpectator: boolean;
   showOnlinePanels: boolean;
   account: Account | null;
   name: string;
@@ -54,7 +53,6 @@ export default function GamePage({
   playMode,
   room,
   isOnline,
-  isSpectator,
   showOnlinePanels,
   account,
   name,
@@ -114,7 +112,6 @@ export default function GamePage({
       <GameCard
         room={room}
         isOnline={isOnline}
-        isSpectator={isSpectator}
         me={me}
         displayName={name}
         paused={paused}
@@ -167,7 +164,7 @@ export default function GamePage({
                   </button>
                   <button
                     className="text-button resign"
-                    disabled={room.status !== "playing" || isSpectator}
+                    disabled={room.status !== "playing"}
                     onClick={onOpenResign}
                   >
                     <Icon name="flag" size={17} /> Đầu hàng
@@ -255,12 +252,12 @@ export default function GamePage({
                       onChange={(e) => onChatChange(e.target.value)}
                       maxLength={300}
                       placeholder="Gửi một lời chào…"
-                      disabled={!isOnline || isSpectator || connection !== "online"}
+                      disabled={!isOnline || connection !== "online"}
                     />
                     <button
                       aria-label="Gửi tin nhắn"
                       type="submit"
-                      disabled={!isOnline || isSpectator || !chat.trim() || connection !== "online"}
+                      disabled={!isOnline || !chat.trim() || connection !== "online"}
                     >
                       <Icon name="send" size={17} />
                     </button>
@@ -277,7 +274,7 @@ export default function GamePage({
               <div className="game-actions">
                 {room.status === "finished" ? (
                   <>
-                    {!isSpectator && !opponentRequestedRematch && (
+                    {!opponentRequestedRematch && (
                       <button
                         type="button"
                         className="text-button primary-action"
@@ -312,7 +309,7 @@ export default function GamePage({
                   </>
                 ) : (
                   <>
-                    {!isSpectator && room.status === "playing" && (
+                    {room.status === "playing" && (
                       <button
                         className="text-button"
                         disabled={Boolean(room.drawOfferedBy)}
@@ -328,7 +325,7 @@ export default function GamePage({
                     )}
                     <button
                       className="text-button resign"
-                      disabled={room.status !== "playing" || isSpectator}
+                      disabled={room.status !== "playing"}
                       onClick={onOpenResign}
                     >
                       <Icon name="flag" size={17} /> Đầu hàng
@@ -355,7 +352,7 @@ export default function GamePage({
                   {account ? `${account.name} (@${account.username})` : name}
                 </div>
               </div>
-              {!isSpectator && room.status === "waiting" && room.players[0]?.id === me && (
+              {room.status === "waiting" && room.players[0]?.id === me && (
                 <div className="room-visibility-card">
                   <span className="field-label">Chế độ phòng</span>
                   <div className="room-visibility-switch" role="group" aria-label="Chế độ phòng">
@@ -376,19 +373,12 @@ export default function GamePage({
                   </div>
                   <p>
                     {room.isPrivate !== false
-                      ? "Chỉ người có mã mới vào chơi được; người khác chỉ vào xem."
+                      ? "Chỉ người có mã mới vào chơi được."
                       : "Đang tự động tìm đối thủ ghép trận và cho phép tham gia từ danh sách phòng."}
                   </p>
                 </div>
               )}
-              {!isSpectator && <InvitePanel roomId={room.id} notify={onNotify} />}
-              {isSpectator && (
-                <div className="spectator-card">
-                  <Icon name="eye" size={23} />
-                  <strong>Chế độ khán giả</strong>
-                  <span>Bạn đang theo dõi ván cờ trực tiếp. Nước đi và chat chỉ dành cho hai người chơi.</span>
-                </div>
-              )}
+              <InvitePanel roomId={room.id} notify={onNotify} />
               <button className="leave-button" onClick={onOpenLeave}>
                 <Icon name="exit" size={15} />
                 Rời phòng

@@ -298,9 +298,9 @@ h1 > span { color: #0a84ff; font-weight: 780; }
 .qr-invite select { background: #2178e8; border-color: rgb(255 255 255 / 50%); border-radius: 11px; }
 .qr-invite select option { color: #233b5b; }
 .qr-placeholder { background: rgb(255 255 255 / 14%); }
-.matchmaking-box, .spectator-card { background: rgb(255 255 255 / 14%); border-color: rgb(255 255 255 / 32%); border-radius: 17px; }
-.matchmaking-kicker, .spectator-card svg { color: #d6edff; }
-.matchmaking-box p, .spectator-card span { color: #dfedff; }
+.matchmaking-box { background: rgb(255 255 255 / 14%); border-color: rgb(255 255 255 / 32%); border-radius: 17px; }
+.matchmaking-kicker { color: #d6edff; }
+.matchmaking-box p { color: #dfedff; }
 .matchmaking-box .button.secondary { color: white; }
 .connect-card .room-visibility-card { background: rgb(255 255 255 / 16%); border-color: rgb(255 255 255 / 32%); border-radius: 15px; }
 .connect-card .room-visibility-card p { color: #e6f3ff; }

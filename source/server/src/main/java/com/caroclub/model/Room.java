@@ -12,7 +12,6 @@ public class Room {
     public String id, round = UUID.randomUUID().toString(), turn = "X", status = "waiting", winner, reason;
     public boolean bot, isPrivate = true;
     public List<User> players = new ArrayList<>();
-    public Set<User> spectators = new LinkedHashSet<>();
     public List<String> board = new ArrayList<>(java.util.Collections.nCopies(225, null));
     public List<MatchMove> moves = new ArrayList<>();
     public List<Integer> line = List.of();

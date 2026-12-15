@@ -32,7 +32,6 @@ export type Room = {
   messages: Message[];
   rematch: string[];
   drawOfferedBy?: string | null;
-  spectators?: number;
   serverTime?: number;
 };
 
@@ -42,7 +41,6 @@ export type LobbyRoom = {
   count: number;
   status: "waiting" | "playing";
   isPrivate?: boolean;
-  spectators: number;
 };
 
 export type OnlineUser = {

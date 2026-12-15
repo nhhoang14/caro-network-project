@@ -121,18 +121,17 @@ export default function App() {
   const activeSize = room.size || boardSize || 15;
   const me = onlineRoom ? userId : userId || "you";
   const myIndex = room.players.findIndex((p) => p.id === me);
-  const isSpectator = isOnline && myIndex === -1;
   const showOnlinePanels = Boolean(
     isOnline &&
     onlineRoom &&
-    (isSpectator || room.players.length > 1 || room.moves.length > 0 || room.status === "finished"),
+    (room.players.length > 1 || room.moves.length > 0 || room.status === "finished"),
   );
   const mySymbol = myIndex === 1 ? "O" : "X";
   const paused =
     isOnline &&
     room.status === "playing" &&
     room.players.some((p) => !p.online);
-  const myTurn = !isSpectator && room.status === "playing" && room.turn === mySymbol && !paused;
+  const myTurn = room.status === "playing" && room.turn === mySymbol && !paused;
   const canMove = myTurn && connection === "online" && Boolean(onlineRoom);
   const opponent = room.players.find((p) => p.id !== me);
   const remaining = room.deadline
@@ -339,7 +338,7 @@ export default function App() {
   }, [onlineRoom, playMode, connection, name, send]);
   useEffect(() => {
     if (!account) return;
-    if (room.status !== "finished" || isSpectator) return;
+    if (room.status !== "finished") return;
     const id = `${room.round}-${me}`;
     if (recorded.current.has(id)) return;
     recorded.current.add(id);
@@ -445,7 +444,7 @@ export default function App() {
     setDialog(null);
   }
   function choosePractice() {
-    if (isOnline && room.status === "playing" && !isSpectator) setDialog("practice");
+    if (isOnline && room.status === "playing") setDialog("practice");
     else if (isOnline) startPractice();
     else {
       setPlayMode("practice");
@@ -547,19 +546,15 @@ export default function App() {
     room.reason === "timeout" &&
     (!room.moves || !room.moves.length);
   const effectiveWinner = isZeroMoveTimeout ? null : room.winner;
-  const resultText = isSpectator
-    ? effectiveWinner
-      ? `${room.players.find((p) => p.id === effectiveWinner)?.name || "Người chơi"} chiến thắng!`
-      : "Ván đấu hòa"
-    : room.status === "finished"
-      ? !effectiveWinner
-        ? isZeroMoveTimeout
-          ? "Ván cờ xử hòa (0 nước đi)"
-          : "Một ván hòa đầy cân sức!"
-        : effectiveWinner === me
-          ? "Bạn đã chiến thắng!"
-          : `${opponent?.name || "Đối thủ"} đã chiến thắng`
-      : "";
+  const resultText = room.status === "finished"
+    ? !effectiveWinner
+      ? isZeroMoveTimeout
+        ? "Ván cờ xử hòa (0 nước đi)"
+        : "Một ván hòa đầy cân sức!"
+      : effectiveWinner === me
+        ? "Bạn đã chiến thắng!"
+        : `${opponent?.name || "Đối thủ"} đã chiến thắng`
+    : "";
   const reasonText: Record<string, string> = {
     five: "5 quân liên tiếp — một nước đi thật đẹp.",
     draw: "Bàn cờ đã kín. Hẹn nhau ở ván tiếp theo!",
@@ -732,7 +727,6 @@ export default function App() {
             ) : playMode === "practice" || isOnline ? <GameCard
               room={room}
               isOnline={isOnline}
-              isSpectator={isSpectator}
               me={me}
               displayName={name}
               paused={paused}
@@ -849,7 +843,7 @@ export default function App() {
                         <button className="text-button" disabled={isOnline || !room.moves.length} onClick={undo}>
                           <Icon name="undo" size={17} /> Đi lại
                         </button>
-                        <button className="text-button resign" disabled={room.status !== "playing" || isSpectator} onClick={() => setDialog("resign")}>
+                        <button className="text-button resign" disabled={room.status !== "playing"} onClick={() => setDialog("resign")}>
                           <Icon name="flag" size={17} /> Đầu hàng
                         </button>
                       </>
@@ -942,13 +936,13 @@ export default function App() {
                           onChange={(e) => setChat(e.target.value)}
                           maxLength={300}
                           placeholder="Gửi một lời chào…"
-                          disabled={!isOnline || isSpectator || connection !== "online"}
+                          disabled={!isOnline || connection !== "online"}
                         />
                         <button
                           aria-label="Gửi tin nhắn"
                           type="submit"
                           disabled={
-                            !isOnline || isSpectator || !chat.trim() || connection !== "online"
+                            !isOnline || !chat.trim() || connection !== "online"
                           }
                         >
                           <Icon name="send" size={17} />
@@ -974,7 +968,7 @@ export default function App() {
                   <div className="game-actions">
                     {room.status === "finished" ? (
                       <>
-                        {!isSpectator && !opponentRequestedRematch && (
+                        {!opponentRequestedRematch && (
                           <button
                             type="button"
                             className="text-button primary-action"
@@ -1001,14 +995,14 @@ export default function App() {
                       </>
                     ) : (
                       <>
-                        {!isSpectator && room.status === "playing" && (
+                        {room.status === "playing" && (
                           <button className="text-button" disabled={Boolean(room.drawOfferedBy)} onClick={() => send({ type: "drawOffer" })}>
                             <Icon name="handshake" size={17} /> {room.drawOfferedBy === me
                               ? "Đang chờ hòa…"
                               : room.drawOfferedBy ? "Đối thủ xin hòa…" : "Xin hòa"}
                           </button>
                         )}
-                        <button className="text-button resign" disabled={room.status !== "playing" || isSpectator} onClick={() => setDialog("resign")}>
+                        <button className="text-button resign" disabled={room.status !== "playing"} onClick={() => setDialog("resign")}>
                           <Icon name="flag" size={17} /> Đầu hàng
                         </button>
                       </>
@@ -1025,7 +1019,7 @@ export default function App() {
                     <span className="field-label">Tài khoản</span>
                     <div style={{ fontWeight: 600, fontSize: "1.05rem" }}>{account ? `${account.name} (@${account.username})` : name}</div>
                   </div>
-                  {!isSpectator && room.status === "waiting" && room.players[0]?.id === me && (
+                  {room.status === "waiting" && room.players[0]?.id === me && (
                     <div className="room-visibility-card">
                       <span className="field-label">Chế độ phòng</span>
                       <div className="room-visibility-switch" role="group" aria-label="Chế độ phòng">
@@ -1046,12 +1040,9 @@ export default function App() {
                       </div>
                     </div>
                   )}
-                  {!isSpectator && (
-                    <div className="invite-group">
-                      <InvitePanel roomId={room.id} notify={notify} />
-                    </div>
-                  )}
-                  {isSpectator && <div className="spectator-card"><Icon name="eye" size={23} /><strong>Chế độ khán giả</strong><span>Bạn đang theo dõi ván cờ trực tiếp. Nước đi và chat chỉ dành cho hai người chơi.</span></div>}
+                  <div className="invite-group">
+                    <InvitePanel roomId={room.id} notify={notify} />
+                  </div>
                   <button
                     className="button full leave-button"
                     onClick={() => {
@@ -1330,8 +1321,8 @@ export default function App() {
               <>
                 <p className="modal-description">
                   {account
-                    ? "Chọn phòng để tham gia hoặc theo dõi trực tiếp."
-                    : "Danh sách phòng đang hoạt động. Bạn có thể theo dõi; cần đăng nhập để tham gia."}
+                    ? "Chọn phòng công khai đang chờ để tham gia."
+                    : "Danh sách phòng công khai đang chờ. Cần đăng nhập để tham gia."}
                 </p>
                 {rooms.length ? (
                   <div className="room-list">
@@ -1345,14 +1336,13 @@ export default function App() {
                           <div>
                             <strong>Phòng của {item.host}</strong>
                             <small>
-                              {isPrivateRoom ? "Riêng tư" : `Công khai · #${item.id}`} · {item.status === "waiting" ? "Đang chờ" : "Đang đấu"} · {item.count}/2 người chơi · {item.spectators || 0} đang xem
+                              {isPrivateRoom ? "Riêng tư" : `Công khai · #${item.id}`} · Đang chờ · {item.count}/2 người chơi
                             </small>
                           </div>
                           <div className="room-row-actions">
                             {item.status === "waiting" && !isPrivateRoom && (
                               <button className="button primary" disabled={isOnline || matching || connection !== "online"} onClick={() => enterRoom(item.id)}>Tham gia</button>
                             )}
-                            <button className="button secondary" disabled={isOnline || matching || connection !== "online"} onClick={() => { if (send({ type: "spectate", roomId: item.id })) roomEntryPending.current = true; }}><Icon name="eye" size={16} /> Xem</button>
                           </div>
                         </div>
                       );
@@ -1361,7 +1351,7 @@ export default function App() {
                 ) : (
                   <div className="modal-empty">
                     <Icon name="rooms" size={36} />
-                    <h3>Chưa có phòng đang hoạt động.</h3>
+                    <h3>Chưa có phòng công khai đang chờ.</h3>
                     <p>Hãy tạo phòng mới để bạn bè cùng tham gia!</p>
                   </div>
                 )}
@@ -1578,8 +1568,8 @@ export default function App() {
                     ? "Rời ván online đang chơi sẽ tính là thua. Sau đó bạn sẽ bắt đầu một ván mới với Caro Bot."
                     : dialog === "resign"
                       ? "Đầu hàng sẽ tính là thua ván này. Bạn có thể bắt đầu một ván mới sau đó."
-                      : room.status === "playing" && !isSpectator
-                        ? "Rời phòng trong lúc chơi sẽ tính là thua. Đối thủ vẫn có thể xem kết quả ván đấu."
+                      : room.status === "playing"
+                        ? "Rời phòng trong lúc chơi sẽ tính là thua. Đối thủ sẽ nhận được kết quả ván đấu."
                         : "Bạn sẽ quay về bàn cờ luyện tập với máy."}
                 </p>
                 <div className="confirm-actions">

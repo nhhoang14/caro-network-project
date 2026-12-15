@@ -1,6 +1,6 @@
 # Caro Club — Game Caro online
 
-Bản demo bài tập lớn **Lập trình mạng · Nhóm 09**. Chơi Caro 15×15 với máy hoặc đấu hai người qua WebSocket, có tạo phòng, chat, đếm giờ, kết nối lại, ghép trận tự động và khán giả xem trực tiếp.
+Bản demo bài tập lớn **Lập trình mạng · Nhóm 09**. Chơi Caro 15×15 với máy hoặc đấu hai người qua WebSocket, có tạo phòng, chat, đếm giờ, kết nối lại và ghép trận tự động.
 
 Giao diện responsive lấy cảm hứng từ iOS, có thanh tab ở cạnh dưới trên điện thoại và các hộp thoại dạng bottom sheet.
 
@@ -22,7 +22,7 @@ npm start
 
 Mở **http://localhost:3000**. Dừng server bằng `Ctrl+C`.
 
-`npm start` tự kiểm tra TypeScript, build React rồi khởi động Spring Boot. Khi phát triển, chạy `npm run dev` từ `source/`: Spring Boot ở cổng 3000 và Vite ở **http://localhost:5173**. `npm test` chạy kiểm thử JavaScript cho bot/luật phía client và kiểm thử Java cho luật server, quản lý phòng, ghép trận, chat, timeout, khán giả, kết nối lại, auth và chính sách origin. Dùng `npm run check` để build và chạy toàn bộ kiểm thử trong một lệnh. MongoDB phải chạy trước khi khởi động server; kiểm thử không cần MongoDB.
+`npm start` tự kiểm tra TypeScript, build React rồi khởi động Spring Boot. Khi phát triển, chạy `npm run dev` từ `source/`: Spring Boot ở cổng 3000 và Vite ở **http://localhost:5173**. `npm test` chạy kiểm thử JavaScript cho bot/luật phía client và kiểm thử Java cho luật server, quản lý phòng, ghép trận, chat, timeout, kết nối lại, auth và chính sách origin. Dùng `npm run check` để build và chạy toàn bộ kiểm thử trong một lệnh. MongoDB phải chạy trước khi khởi động server; kiểm thử không cần MongoDB.
 
 Mặc định server dùng `mongodb://localhost:27017/caro_network`. Để dùng MongoDB khác, đặt biến môi trường `MONGODB_URI` trước khi chạy. Không commit URI có mật khẩu. Nếu có lịch sử cũ trong `source/server/data/history.json`, đặt `LEGACY_HISTORY_FILE` thành đường dẫn tuyệt đối đến file đó để nhập vào MongoDB khi server khởi động.
 
@@ -111,7 +111,6 @@ Client mở `/ws`, gửi `hello` trước hành động khác. Token phiên chơ
 | Tạo phòng | `{ "type": "create", "name": "An" }` |
 | Tham gia | `{ "type": "join", "name": "Bình", "roomId": "A1B2C3" }` |
 | Ghép trận / hủy | `{ "type": "match", "name": "An" }` / `{ "type": "cancelMatch" }` |
-| Xem phòng | `{ "type": "spectate", "roomId": "A1B2C3" }` |
 | Đánh cờ | `{ "type": "move", "index": 112 }` |
 | Chat | `{ "type": "chat", "text": "Xin chào!" }` |
 | Đầu hàng | `{ "type": "resign" }` |
@@ -119,7 +118,7 @@ Client mở `/ws`, gửi `hello` trước hành động khác. Token phiên chơ
 | Rời phòng | `{ "type": "leave" }` |
 | Làm mới thống kê | `{ "type": "stats" }` |
 
-Chỉ số ô 0–224, bằng `row * 15 + column` (hàng/cột từ 0). Khách có thể gửi `profileToken` trong `hello`; người đăng nhập dùng cookie. Với WebSocket của ứng dụng web, các lệnh vào chế độ online bị từ chối nếu phiên chưa đăng nhập. Server gửi `welcome` (id, token phiên, profileId, profileToken nếu là khách, giờ server), `lobby` (các phòng đang chờ hoặc đang đấu gồm trạng thái/số khán giả, số phiên online, số người chờ ghép), `matchmaking`, `stats` (30 trận online gần nhất của hồ sơ và 20 vị trí bảng xếp hạng), `room` (snapshot bàn cờ, người chơi, khán giả, lượt, deadline, chat, kết quả), `left`, `error`. Mỗi nước hợp lệ tạo một snapshot gửi người chơi và khán giả. Chat cũng gửi snapshot đầy đủ để giữ giao thức đơn giản cho demo.
+Chỉ số ô 0–224, bằng `row * 15 + column` (hàng/cột từ 0). Khách có thể gửi `profileToken` trong `hello`; người đăng nhập dùng cookie. Với WebSocket của ứng dụng web, các lệnh vào chế độ online bị từ chối nếu phiên chưa đăng nhập. Server gửi `welcome` (id, token phiên, profileId, profileToken nếu là khách, giờ server), `lobby` (các phòng công khai đang chờ, số phiên online và số người chờ ghép), `matchmaking`, `stats` (30 trận online gần nhất của hồ sơ và 20 vị trí bảng xếp hạng), `room` (snapshot bàn cờ, người chơi, lượt, deadline, chat, kết quả), `left`, `error`. Mỗi nước hợp lệ tạo một snapshot gửi hai người chơi. Chat cũng gửi snapshot đầy đủ để giữ giao thức đơn giản cho demo.
 
 ## Cấu trúc
 

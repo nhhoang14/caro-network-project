@@ -5,7 +5,6 @@ import { Icon, Mark } from "./GamePrimitives";
 type GameCardProps = {
   room: Room;
   isOnline: boolean;
-  isSpectator: boolean;
   me: string;
   displayName: string;
   paused: boolean;
@@ -47,7 +46,6 @@ function formatClock(ms: number) {
 export default function GameCard({
   room,
   isOnline,
-  isSpectator,
   me,
   displayName,
   paused,

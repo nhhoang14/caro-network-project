@@ -254,16 +254,14 @@ public class RoomService {
         Map<String, Object> payload = map("type", "room", "room", RoomViewFactory.snapshot(room, now()));
         for (User player : room.players)
             send(player, payload);
-        for (User spectator : room.spectators)
-            send(spectator, payload);
     }
 
     private void lobby() {
         List<Map<String, Object>> list = rooms.values().stream()
-                .filter(r -> !r.bot)
+                .filter(r -> !r.bot && !r.isPrivate)
+                .filter(r -> "waiting".equals(r.status))
                 .filter(r -> !r.players.isEmpty())
-                .filter(r -> !"finished".equals(r.status))
-                .filter(r -> !"waiting".equals(r.status) || r.players.stream().allMatch(User::online))
+                .filter(r -> r.players.stream().allMatch(User::online))
                 .map(RoomViewFactory::lobbyRoom).toList();
         long online = users().stream().filter(User::online).count();
         Map<String, Double> allScores = history.allScores();
@@ -457,14 +455,7 @@ public class RoomService {
             send(opponent, map("type", "matchmaking", "waiting", false));
             send(host, map("type", "matchmaking", "waiting", false));
             if (opponent.roomId != null) {
-                Room opponentRoom = rooms.remove(opponent.roomId);
-                if (opponentRoom != null) {
-                    for (User spectator : opponentRoom.spectators) {
-                        spectator.roomId = room.id;
-                        room.spectators.add(spectator);
-                    }
-                    opponentRoom.spectators.clear();
-                }
+                rooms.remove(opponent.roomId);
             }
             joinRoom(opponent, room);
             broadcast(room);
@@ -494,19 +485,9 @@ public class RoomService {
             send(user, map("type", "matchmaking", "waiting", false));
         Room room = rooms.get(user.roomId);
         user.roomId = null;
-        String role = user.role;
         user.role = null;
         send(user, map("type", "left"));
         if (room == null) {
-            lobby();
-            return;
-        }
-        if ("spectator".equals(role)) {
-            room.spectators.remove(user);
-            if (room.players.isEmpty() && room.spectators.isEmpty())
-                rooms.remove(room.id);
-            else
-                broadcast(room);
             lobby();
             return;
         }
@@ -519,12 +500,6 @@ public class RoomService {
         }
         room.players.remove(user);
         if (room.players.isEmpty()) {
-            for (User spectator : room.spectators) {
-                spectator.roomId = null;
-                spectator.role = null;
-                send(spectator, map("type", "left"));
-            }
-            room.spectators.clear();
             rooms.remove(room.id);
         } else {
             room.rematch.clear();
@@ -749,28 +724,6 @@ public class RoomService {
             }
             return;
         }
-        if (type.equals("spectate")) {
-            if (inPvpRoom(user) || queue.contains(user)) {
-                error(user, "Hãy rời phòng hoặc hủy tìm trận trước.");
-                return;
-            }
-            Room room = rooms.get(string(data, "roomId").trim().toUpperCase());
-            if (room == null || room.bot || room.players.isEmpty()) {
-                error(user, "Không tìm thấy phòng để xem.");
-                return;
-            }
-            if ("finished".equals(room.status)) {
-                error(user, "Ván đấu đã kết thúc và không còn phát trực tiếp.");
-                return;
-            }
-            clearBotRoom(user);
-            user.roomId = room.id;
-            user.role = "spectator";
-            room.spectators.add(user);
-            broadcast(room);
-            lobby();
-            return;
-        }
         if (type.equals("create") || type.equals("join")) {
             if (inPvpRoom(user) || queue.contains(user)) {
                 error(user, "Hãy rời phòng hoặc hủy tìm trận trước.");
@@ -837,7 +790,7 @@ public class RoomService {
             return;
         }
         if (!"player".equals(user.role)) {
-            error(user, "Khán giả chỉ có thể theo dõi ván đấu.");
+            error(user, "Bạn không phải người chơi trong phòng.");
             return;
         }
         if (type.equals("roomVisibility")) {
