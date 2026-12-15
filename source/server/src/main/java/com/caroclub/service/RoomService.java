@@ -199,12 +199,6 @@ public class RoomService {
                     && room.remaining != null && room.players.stream().allMatch(User::online)) {
                 startTurnTimer(room, room.remaining);
             }
-            if (!room.bot && !room.isPrivate && "waiting".equals(room.status)
-                    && room.players.size() == 1 && room.players.getFirst().id.equals(user.id)) {
-                pairPublicRoomOrEnqueue(room, user);
-                stats(user);
-                return new Connected(user, connectionId);
-            }
             broadcast(room);
         }
         lobby();
@@ -256,12 +250,6 @@ public class RoomService {
     }
 
     private void lobby() {
-        List<Map<String, Object>> list = rooms.values().stream()
-                .filter(r -> !r.bot && !r.isPrivate)
-                .filter(r -> "waiting".equals(r.status))
-                .filter(r -> !r.players.isEmpty())
-                .filter(r -> r.players.stream().allMatch(User::online))
-                .map(RoomViewFactory::lobbyRoom).toList();
         long online = users().stream().filter(User::online).count();
         Map<String, Double> allScores = history.allScores();
         List<Map<String, Object>> onlineUsers = users().stream()
@@ -281,7 +269,7 @@ public class RoomService {
                     return map("id", u.id, "name", u.name, "status", status,
                             "profileId", pid, "score", score);
                 }).toList();
-        Map<String, Object> payload = map("type", "lobby", "rooms", list, "online", online,
+        Map<String, Object> payload = map("type", "lobby", "online", online,
                 "matching", queue.size(), "users", onlineUsers);
         for (User user : users())
             send(user, payload);
@@ -431,40 +419,8 @@ public class RoomService {
         return room;
     }
 
-    private boolean isPublicWaitingHost(User candidate) {
-        if (candidate.roomId == null)
-            return true;
-        Room room = rooms.get(candidate.roomId);
-        return room != null && !room.bot && !room.isPrivate && "waiting".equals(room.status)
-                && room.players.size() == 1 && room.players.getFirst().id.equals(candidate.id);
-    }
-
     private User findQueueOpponent(User user) {
-        User standalone = queue.findOpponent(user, candidate -> candidate.roomId == null);
-        if (standalone != null)
-            return standalone;
-        return queue.findOpponent(user, this::isPublicWaitingHost);
-    }
-
-    private void pairPublicRoomOrEnqueue(Room room, User host) {
-        User opponent = findQueueOpponent(host);
-        if (opponent != null) {
-            queue.remove(opponent);
-            queue.remove(host);
-            send(opponent, map("type", "matchmaking", "waiting", false));
-            send(host, map("type", "matchmaking", "waiting", false));
-            if (opponent.roomId != null) {
-                rooms.remove(opponent.roomId);
-            }
-            joinRoom(opponent, room);
-            broadcast(room);
-            lobby();
-            return;
-        }
-        queue.add(host);
-        send(host, map("type", "matchmaking", "waiting", true));
-        broadcast(room);
-        lobby();
+        return queue.findOpponent(user, candidate -> candidate.roomId == null);
     }
 
     private void joinRoom(User user, Room room) {
@@ -667,11 +623,6 @@ public class RoomService {
         if (type.equals("cancelMatch")) {
             queue.remove(user);
             send(user, map("type", "matchmaking", "waiting", false));
-            Room room = rooms.get(user.roomId);
-            if (room != null && !room.bot && !room.isPrivate && "waiting".equals(room.status)) {
-                room.isPrivate = true;
-                broadcast(room);
-            }
             lobby();
             return;
         }
@@ -694,22 +645,11 @@ public class RoomService {
                 return;
             User opponent = findQueueOpponent(user);
             if (opponent != null) {
-                Room room;
-                if (opponent.roomId != null) {
-                    room = rooms.get(opponent.roomId);
-                    if (room == null) {
-                        queue.remove(opponent);
-                        send(opponent, map("type", "matchmaking", "waiting", false));
-                        room = createRoom(opponent);
-                    }
-                } else {
-                    room = createRoom(opponent);
-                }
+                Room room = createRoom(opponent);
                 if (room == null) {
                     error(user, "Đã đạt giới hạn 100 phòng.");
                     return;
                 }
-                room.isPrivate = false;
                 queue.remove(opponent);
                 send(opponent, map("type", "matchmaking", "waiting", false));
                 send(user, map("type", "matchmaking", "waiting", false));
@@ -745,7 +685,6 @@ public class RoomService {
                     error(user, "Đã đạt giới hạn 100 phòng.");
                     return;
                 }
-                room.isPrivate = true;
             } else {
                 room = rooms.get(string(data, "roomId").trim().toUpperCase());
                 if (room == null || room.bot) {

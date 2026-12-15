@@ -56,7 +56,7 @@ Bấm **Đăng nhập** trên thanh trên cùng, chọn **Tạo tài khoản** v
 
 - Giao diện tiếng Việt, responsive, điều khiển bàn cờ bằng phím mũi tên và Enter.
 - Máy luyện tập ưu tiên thắng, chặn đối thủ rồi mở rộng đường cờ; có đi lại, đầu hàng, chơi lại.
-- Phòng hai người: mã 6 ký tự, danh sách phòng chờ, tham gia bằng mã hoặc link mời.
+- Phòng hai người: mã 6 ký tự, tham gia bằng mã hoặc link mời.
 - QR mời phòng chọn IP Wi-Fi/LAN tự động; điện thoại quét QR và nhập tên ngay đầu trang để vào chơi.
 - Server xác nhận lượt, vị trí, ô trống, thắng/hòa, thời gian; client không tự quyết kết quả online.
 - Chat trong phòng, tối đa 300 ký tự/tin, giữ 60 tin gần nhất.
@@ -118,7 +118,7 @@ Client mở `/ws`, gửi `hello` trước hành động khác. Token phiên chơ
 | Rời phòng | `{ "type": "leave" }` |
 | Làm mới thống kê | `{ "type": "stats" }` |
 
-Chỉ số ô 0–224, bằng `row * 15 + column` (hàng/cột từ 0). Khách có thể gửi `profileToken` trong `hello`; người đăng nhập dùng cookie. Với WebSocket của ứng dụng web, các lệnh vào chế độ online bị từ chối nếu phiên chưa đăng nhập. Server gửi `welcome` (id, token phiên, profileId, profileToken nếu là khách, giờ server), `lobby` (các phòng công khai đang chờ, số phiên online và số người chờ ghép), `matchmaking`, `stats` (30 trận online gần nhất của hồ sơ và 20 vị trí bảng xếp hạng), `room` (snapshot bàn cờ, người chơi, lượt, deadline, chat, kết quả), `left`, `error`. Mỗi nước hợp lệ tạo một snapshot gửi hai người chơi. Chat cũng gửi snapshot đầy đủ để giữ giao thức đơn giản cho demo.
+Chỉ số ô 0–224, bằng `row * 15 + column` (hàng/cột từ 0). Khách có thể gửi `profileToken` trong `hello`; người đăng nhập dùng cookie. Với WebSocket của ứng dụng web, các lệnh vào chế độ online bị từ chối nếu phiên chưa đăng nhập. Server gửi `welcome` (id, token phiên, profileId, profileToken nếu là khách, giờ server), `lobby` (số phiên online và số người chờ ghép), `matchmaking`, `stats` (30 trận online gần nhất của hồ sơ và 20 vị trí bảng xếp hạng), `room` (snapshot bàn cờ, người chơi, lượt, deadline, chat, kết quả), `left`, `error`. Phòng tạo thủ công chỉ tham gia được bằng mã; danh sách phòng không được phát trong lobby. Mỗi nước hợp lệ tạo một snapshot gửi hai người chơi. Chat cũng gửi snapshot đầy đủ để giữ giao thức đơn giản cho demo.
 
 ## Cấu trúc
 

@@ -1,10 +1,4 @@
-import type {
-  LobbyRoom,
-  OnlineUser,
-  Room,
-  Score,
-  ServerMatch,
-} from "./game";
+import type { OnlineUser, Room, Score, ServerMatch } from "./game";
 
 export type ConnectionStatus =
   | "connecting"
@@ -48,7 +42,6 @@ export type ServerEvent =
     }
   | {
       type: "lobby";
-      rooms: LobbyRoom[];
       online: number;
       matching?: number;
       users?: OnlineUser[];

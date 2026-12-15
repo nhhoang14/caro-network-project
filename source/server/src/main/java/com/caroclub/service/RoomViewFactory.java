@@ -32,7 +32,7 @@ final class RoomViewFactory {
             }
         }
         return map("id", room.id, "round", room.round, "size", GameRules.SIZE, "bot", room.bot,
-                "isPrivate", room.isPrivate, "board", room.board, "status", room.status, "turn", room.turn,
+                "board", room.board, "status", room.status, "turn", room.turn,
                 "players", players, "moves", room.moves, "winner", room.winner, "line", room.line,
                 "reason", room.reason, "deadline", room.remaining != null ? null : room.deadline,
                 "remaining", room.remaining, "turnStartedAt", room.turnStartedAt,
@@ -41,8 +41,4 @@ final class RoomViewFactory {
                 "drawOfferedBy", room.drawOfferedBy, "serverTime", serverTime);
     }
 
-    static Map<String, Object> lobbyRoom(Room room) {
-        return map("id", room.id, "host", room.players.getFirst().name, "count", room.players.size(),
-                "status", room.status, "isPrivate", room.isPrivate);
-    }
 }

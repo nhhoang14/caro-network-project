@@ -3,7 +3,6 @@ import type {
   ClientCommand,
   ConnectionStatus,
   Invitation,
-  LobbyRoom,
   OnlineUser,
   Room,
   Score,
@@ -15,7 +14,6 @@ export function useCaroSocket(onError: (message: string) => void) {
   const [onlineRoom, setOnlineRoom] = useState<Room | null>(null);
   const [userId, setUserId] = useState("");
   const [connection, setConnection] = useState<ConnectionStatus>("connecting");
-  const [rooms, setRooms] = useState<LobbyRoom[]>([]);
   const [onlineUsers, setOnlineUsers] = useState<OnlineUser[]>([]);
   const [onlineCount, setOnlineCount] = useState(0);
   const [matchingCount, setMatchingCount] = useState(0);
@@ -104,7 +102,6 @@ export function useCaroSocket(onError: (message: string) => void) {
           setClockOffset(data.serverTime - Date.now());
           setOnlineRoom(null);
         } else if (data.type === "lobby") {
-          setRooms(data.rooms);
           setOnlineCount(data.online);
           setMatchingCount(data.matching || 0);
           if (data.users) setOnlineUsers(data.users);
@@ -166,7 +163,6 @@ export function useCaroSocket(onError: (message: string) => void) {
     onlineRoom,
     userId,
     connection,
-    rooms,
     onlineUsers,
     onlineCount,
     matchingCount,

@@ -15,7 +15,6 @@ export type Room = {
   round: string;
   size?: number;
   bot?: boolean;
-  isPrivate?: boolean;
   board: Stone[];
   status: "waiting" | "playing" | "finished";
   turn: "X" | "O";
@@ -33,14 +32,6 @@ export type Room = {
   rematch: string[];
   drawOfferedBy?: string | null;
   serverTime?: number;
-};
-
-export type LobbyRoom = {
-  id: string;
-  host: string;
-  count: number;
-  status: "waiting" | "playing";
-  isPrivate?: boolean;
 };
 
 export type OnlineUser = {

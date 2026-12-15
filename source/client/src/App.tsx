@@ -749,8 +749,8 @@ export default function App() {
 
                 <article className="online-setup-card room-setup-card">
                   <span className="setup-card-icon"><Icon name="rooms" size={25} /></span>
-                  <span className="online-gate-kicker">PHÒNG RIÊNG</span>
-                  <h2>Tạo hoặc tìm phòng</h2>
+                  <span className="online-gate-kicker">PHÒNG BẰNG MÃ</span>
+                  <h2>Tạo phòng hoặc tham gia</h2>
                   <form
                     className="setup-join-form"
                     onSubmit={(event) => {

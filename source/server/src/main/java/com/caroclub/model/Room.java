@@ -10,7 +10,7 @@ import java.util.UUID;
 /** In-memory state for a room and its current Caro round. */
 public class Room {
     public String id, round = UUID.randomUUID().toString(), turn = "X", status = "waiting", winner, reason;
-    public boolean bot, isPrivate = true;
+    public boolean bot;
     public List<User> players = new ArrayList<>();
     public List<String> board = new ArrayList<>(java.util.Collections.nCopies(225, null));
     public List<MatchMove> moves = new ArrayList<>();
