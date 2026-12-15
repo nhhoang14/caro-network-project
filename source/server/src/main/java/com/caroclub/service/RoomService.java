@@ -44,8 +44,7 @@ public class RoomService {
     public static final long TURN_MS = 30_000, PLAYER_TOTAL_MS = 300_000, RECONNECT_MS = 30_000,
             DRAW_OFFER_COOLDOWN_MS = 10_000, BOT_MOVE_DELAY_MS = 350;
     private static final Set<String> ACCOUNT_REQUIRED_COMMANDS = Set.of(
-            "rename", "invite", "inviteResponse", "cancelMatch", "match", "create", "join",
-            "roomVisibility");
+            "rename", "invite", "inviteResponse", "cancelMatch", "match", "create", "join");
     private final HistoryStore history;
     private final LongSupplier clock;
     private static final ObjectMapper WIRE_JSON = new ObjectMapper();
@@ -746,11 +745,7 @@ public class RoomService {
                     error(user, "Đã đạt giới hạn 100 phòng.");
                     return;
                 }
-                room.isPrivate = !data.has("isPrivate") || data.path("isPrivate").asBoolean(true);
-                if (!room.isPrivate) {
-                    pairPublicRoomOrEnqueue(room, user);
-                    return;
-                }
+                room.isPrivate = true;
             } else {
                 room = rooms.get(string(data, "roomId").trim().toUpperCase());
                 if (room == null || room.bot) {
@@ -791,29 +786,6 @@ public class RoomService {
         }
         if (!"player".equals(user.role)) {
             error(user, "Bạn không phải người chơi trong phòng.");
-            return;
-        }
-        if (type.equals("roomVisibility")) {
-            if (room.bot || !"waiting".equals(room.status) || room.players.size() != 1
-                    || !room.players.getFirst().id.equals(user.id)) {
-                error(user, "Chỉ chủ phòng đang chờ mới có thể đổi chế độ phòng.");
-                return;
-            }
-            boolean nextPrivate = data.path("isPrivate").asBoolean(true);
-            if (room.isPrivate == nextPrivate) {
-                broadcast(room);
-                return;
-            }
-            room.isPrivate = nextPrivate;
-            if (nextPrivate) {
-                if (queue.remove(user)) {
-                    send(user, map("type", "matchmaking", "waiting", false));
-                }
-                broadcast(room);
-                lobby();
-            } else {
-                pairPublicRoomOrEnqueue(room, user);
-            }
             return;
         }
         if (type.equals("move")) {

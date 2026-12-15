@@ -352,32 +352,6 @@ export default function GamePage({
                   {account ? `${account.name} (@${account.username})` : name}
                 </div>
               </div>
-              {room.status === "waiting" && room.players[0]?.id === me && (
-                <div className="room-visibility-card">
-                  <span className="field-label">Chế độ phòng</span>
-                  <div className="room-visibility-switch" role="group" aria-label="Chế độ phòng">
-                    <button
-                      type="button"
-                      className={room.isPrivate !== false ? "active" : ""}
-                      onClick={() => onSend({ type: "roomVisibility", isPrivate: true })}
-                    >
-                      Riêng tư
-                    </button>
-                    <button
-                      type="button"
-                      className={room.isPrivate === false ? "active" : ""}
-                      onClick={() => onSend({ type: "roomVisibility", isPrivate: false })}
-                    >
-                      Công khai
-                    </button>
-                  </div>
-                  <p>
-                    {room.isPrivate !== false
-                      ? "Chỉ người có mã mới vào chơi được."
-                      : "Đang tự động tìm đối thủ ghép trận và cho phép tham gia từ danh sách phòng."}
-                  </p>
-                </div>
-              )}
               <InvitePanel roomId={room.id} notify={onNotify} />
               <button className="leave-button" onClick={onOpenLeave}>
                 <Icon name="exit" size={15} />

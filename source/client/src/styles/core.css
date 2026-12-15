@@ -25,6 +25,7 @@ body {
 button,
 input {
   font: inherit;
+  border-radius: 9px;
 }
 button,
 a,
@@ -32,9 +33,8 @@ input {
   -webkit-tap-highlight-color: transparent;
 }
 button {
+  border: 0;
   cursor: pointer;
-}
-button {
   transition:
     background 0.16s,
     box-shadow 0.16s,
@@ -57,7 +57,24 @@ a {
   color: inherit;
   text-decoration: none;
 }
-button svg {
+.material-symbols-outlined {
+  display: inline-block;
+  font-family: "Material Symbols Outlined";
+  font-weight: normal;
+  font-style: normal;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: nowrap;
+  word-wrap: normal;
+  direction: ltr;
+  font-feature-settings: "liga";
+  -webkit-font-feature-settings: "liga";
+  -webkit-font-smoothing: antialiased;
+  flex-shrink: 0;
+  user-select: none;
+}
+button .material-symbols-outlined {
   flex-shrink: 0;
 }
 h1,
@@ -66,15 +83,8 @@ h3,
 p {
   margin: 0;
 }
-button {
-  border: 0;
-}
 input {
   min-width: 0;
-}
-button,
-input {
-  border-radius: 9px;
 }
 input:focus {
   outline: none;
@@ -170,9 +180,8 @@ input:focus {
   text-align: left;
   border-radius: 9px;
 }
-.nav-item svg {
-  width: 19px;
-  height: 19px;
+.nav-item .material-symbols-outlined {
+  font-size: 19px;
 }
 .nav-item:hover {
   background: #f7f5ff;
@@ -256,26 +265,6 @@ input:focus {
 .workspace {
   margin-left: 224px;
 }
-.topbar {
-  height: 75px;
-  background: #ffffffc9;
-  border-bottom: 1px solid var(--border);
-  padding: 0 38px;
-  display: flex;
-  align-items: center;
-  gap: 26px;
-}
-.breadcrumb {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  color: #a3a5af;
-  font-size: 12px;
-}
-.breadcrumb strong {
-  font-weight: 550;
-  color: #636677;
-}
 .connection {
   margin-left: auto;
   display: flex;
@@ -288,12 +277,6 @@ input:focus {
   width: 5px;
   height: 5px;
   box-shadow: 0 0 0 3px #33b79210;
-}
-.connection.disconnected {
-  color: #b2894e;
-}
-.connection.disconnected .green-dot {
-  background: #d2a35b;
 }
 main {
   max-width: 1430px;
@@ -384,11 +367,6 @@ h1 > span {
 .full {
   width: 100%;
 }
-.room-browse {
-  align-self: center;
-  margin-top: 18px;
-  gap: 10px;
-}
 .game-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 300px;
@@ -401,57 +379,6 @@ h1 > span {
   background: white;
   box-shadow: 0 3px 14px #25244503;
   overflow: hidden;
-}
-.game-card-top {
-  padding: 21px 24px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  border-bottom: 1px solid #f0f0f5;
-  gap: 10px;
-}
-.board-title {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.section-icon {
-  color: var(--purple);
-  display: grid;
-  place-items: center;
-  width: 35px;
-  height: 35px;
-  background: #f4f1ff;
-  border: 1px solid #eae4ff;
-  border-radius: 10px;
-}
-.board-title h2 {
-  font-size: 14px;
-  font-weight: 650;
-}
-.board-title div > span {
-  font-size: 8px;
-  letter-spacing: 0.9px;
-  color: #a6a4b0;
-  display: block;
-  margin-top: 7px;
-}
-.mode-badge {
-  color: #9994a9;
-  background: #f7f6fa;
-  border: 1px solid #eeedf3;
-  font-size: 10px;
-  padding: 6px 9px;
-  border-radius: 6px;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  white-space: nowrap;
-}
-.mode-badge.online-mode {
-  color: #258779;
-  background: #ecf9f4;
-  border-color: #d9f1e9;
 }
 .player-strip {
   display: grid;
@@ -595,33 +522,6 @@ h1 > span {
   height: 16px;
   border-width: 2.5px;
 }
-.turn-bar {
-  margin: 0 24px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  background: #f7f5ff;
-  border: 1px solid #efebff;
-  border-radius: 7px;
-  min-height: 35px;
-  padding: 8px 11px;
-  gap: 8px;
-  font-size: 10px;
-  color: #9081b3;
-}
-.turn-description {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-}
-.pulse-dot {
-  width: 5px;
-  height: 5px;
-  background: #9e82e7;
-  border-radius: 50%;
-  flex-shrink: 0;
-  box-shadow: 0 0 0 3px #a18bdf12;
-}
 .timer {
   display: flex;
   align-items: center;
@@ -632,11 +532,6 @@ h1 > span {
 }
 .timer.urgent {
   color: #da6d68;
-}
-.turn-bar.warning {
-  color: #ac8548;
-  border-color: #efe2c5;
-  background: #fdf9f0;
 }
 .board-area {
   padding: 17px 25px 15px;
@@ -800,12 +695,6 @@ h1 > span {
   border-radius: 50%;
   margin: 0 3px;
 }
-.tiny-dot {
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: #bdaed7;
-}
 .game-actions {
   border-top: 1px solid var(--border);
   padding: 11px 23px;
@@ -832,10 +721,6 @@ h1 > span {
 }
 .text-button.resign {
   color: #b496a3;
-}
-.action-note {
-  font-size: 9px;
-  color: #bab5c2;
 }
 .icon-button {
   background: transparent;
@@ -930,71 +815,6 @@ h1 > span {
   border-color: #ffffff80;
   box-shadow: 0 0 0 3px #ffffff15;
 }
-.create-button {
-  margin-top: 11px;
-  font-size: 12px;
-  min-height: 39px;
-  position: relative;
-}
-.create-button svg:last-child {
-  margin-left: auto;
-}
-.create-button svg:first-child {
-  margin-right: auto;
-}
-.or-divider {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  font-size: 9px;
-  color: #d3c8f6;
-  margin: 17px 0 13px;
-}
-.or-divider > span {
-  height: 1px;
-  background: #ffffff25;
-  flex: 1;
-}
-.join-form {
-  display: flex;
-  background: #ffffff12;
-  border: 1px solid #ffffff30;
-  border-radius: 8px;
-  padding: 3px;
-  position: relative;
-  gap: 3px;
-}
-.join-form input {
-  width: 100%;
-  background: transparent;
-  border: 0;
-  color: white;
-  padding: 8px;
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 2px;
-}
-.join-form input::placeholder {
-  font-size: 11px;
-  letter-spacing: 0;
-  color: #d6cafa;
-  font-weight: 400;
-}
-.join-form input:focus {
-  box-shadow: none;
-}
-.join-form button {
-  display: grid;
-  place-items: center;
-  width: 33px;
-  flex-shrink: 0;
-  border-radius: 5px;
-  background: #ffffff20;
-  color: #eee5ff;
-}
-.join-form button:hover {
-  background: #ffffff38;
-}
 .connect-footnote {
   display: flex;
   justify-content: center;
@@ -1066,37 +886,6 @@ h1 > span {
   color: white;
   background: #ffffff14;
   border-color: white;
-}
-.chat-card {
-  background: white;
-  border: 1px solid #e7e9ef;
-  border-radius: 12px;
-  overflow: hidden;
-}
-.chat-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  border-bottom: 1px solid #f0f0f5;
-  padding: 16px 17px;
-}
-.chat-heading h2 {
-  font-size: 12px;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-weight: 600;
-}
-.chat-heading h2 svg {
-  color: #a49aaa;
-}
-.chat-heading > span {
-  font-size: 8px;
-  letter-spacing: 0.7px;
-  color: #b9b3c1;
-}
-.chat-heading > span.chat-live {
-  color: #56a28e;
 }
 .chat-messages {
   height: 170px;
@@ -1215,146 +1004,6 @@ h1 > span {
   color: #8064b0;
   border-radius: 8px 0 8px 8px;
 }
-.rules-link {
-  display: flex;
-  align-items: center;
-  text-align: left;
-  gap: 11px;
-  background: #f0f0f8;
-  border: 1px solid #e8e7f0;
-  border-radius: 10px;
-  padding: 16px 15px;
-  width: 100%;
-  color: #a49aad;
-}
-.rules-link:hover {
-  background: #eae6f7;
-}
-.rules-link-icon {
-  width: 33px;
-  height: 33px;
-  background: #f9f8fe;
-  border: 1px solid #e6e0f2;
-  border-radius: 9px;
-  display: grid;
-  place-items: center;
-  color: #9a89bd;
-}
-.rules-link > span:nth-child(2) {
-  flex: 1;
-}
-.rules-link strong {
-  display: block;
-  font-size: 11px;
-  color: #7f748e;
-  font-weight: 550;
-}
-.rules-link small {
-  display: block;
-  font-size: 9px;
-  color: #a99db6;
-  margin-top: 6px;
-}
-.below-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
-  gap: 22px;
-  margin-top: 18px;
-}
-.community-status {
-  display: flex;
-  align-items: center;
-  gap: 13px;
-  border: 1px solid #e8e9ef;
-  background: #ffffff85;
-  border-radius: 10px;
-  padding: 16px 21px;
-}
-.online-avatars {
-  display: flex;
-  padding-right: 0;
-}
-.online-avatars > span {
-  height: 29px;
-  width: 29px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: #e8e0f7;
-  border: 2px solid white;
-  color: #a88ecb;
-  font-size: 10px;
-  margin-left: -8px;
-}
-.online-avatars > span:first-child {
-  margin-left: 0;
-}
-.online-avatars > span:nth-child(2) {
-  background: #f5e6df;
-  color: #c99f87;
-}
-.online-avatars > span:nth-child(3) {
-  background: #e3eee9;
-  color: #8eb4a3;
-}
-.community-status strong {
-  font-size: 11px;
-  font-weight: 550;
-  color: #8c839b;
-}
-.community-status p {
-  font-size: 9px;
-  color: #b0a8b8;
-  margin-top: 5px;
-}
-.community-status > .green-dot {
-  margin-left: auto;
-  width: 5px;
-  height: 5px;
-}
-.personal-stat {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  border: 1px solid #e8e9ef;
-  background: #ffffff85;
-  border-radius: 10px;
-  padding: 13px 17px;
-}
-.stat-icon {
-  width: 33px;
-  height: 33px;
-  background: #faf0dc;
-  color: #cfb477;
-  display: grid;
-  place-items: center;
-  border-radius: 10px;
-}
-.personal-stat strong {
-  font-size: 16px;
-  font-weight: 550;
-  color: #83778f;
-  line-height: 1.2;
-  display: block;
-  text-align: left;
-}
-.personal-stat small {
-  display: block;
-  color: #b1a7ba;
-  font-size: 8px;
-  font-weight: 400;
-  margin-top: 4px;
-  white-space: nowrap;
-}
-.stat-divider {
-  height: 22px;
-  width: 1px;
-  background: #e6e0ed;
-  margin: 0 2px;
-}
-.personal-stat > .icon-button {
-  margin-left: auto;
-}
 footer {
   display: flex;
   align-items: center;
@@ -1370,10 +1019,6 @@ footer {
   font-weight: 600;
   letter-spacing: -0.4px;
   margin-right: 9px;
-}
-.footer-dot {
-  padding: 0 7px;
-  color: #c4bccb;
 }
 .result-panel {
   display: flex;
@@ -1429,7 +1074,7 @@ footer {
   border-radius: 11px;
   animation: toast-in 0.2s ease;
 }
-.toast > svg {
+.toast > .material-symbols-outlined {
   flex-shrink: 0;
   color: #bd9df9;
 }
@@ -1486,7 +1131,7 @@ footer {
   padding: 33px 15px 39px;
   color: #c3b4d7;
 }
-.modal-empty > svg {
+.modal-empty > .material-symbols-outlined {
   margin-bottom: 18px;
 }
 .modal-empty h3 {
@@ -1500,7 +1145,6 @@ footer {
   color: #b4a7c0;
   margin-top: 8px;
 }
-.room-list,
 .history-list {
   margin-bottom: 19px;
   max-height: 45vh;
@@ -1514,16 +1158,6 @@ footer {
   border-top: 1px solid #f0edf6;
   padding: 15px 0;
 }
-.room-avatar {
-  width: 38px;
-  height: 38px;
-  background: #f0eafa;
-  color: #a38bbb;
-  border-radius: 11px;
-  display: grid;
-  place-items: center;
-  font-size: 15px;
-}
 .room-row > div,
 .history-row > div {
   min-width: 0;
@@ -1536,7 +1170,6 @@ footer {
   color: #8a769e;
   overflow-wrap: anywhere;
 }
-.room-row small,
 .history-row small {
   display: block;
   font-size: 10px;

@@ -14,9 +14,8 @@ export type ConnectionStatus =
 
 export type ClientCommand =
   | { type: "practice"; name?: string }
-  | { type: "create"; name: string; roomId?: string; isPrivate?: boolean }
+  | { type: "create"; name: string; roomId?: string }
   | { type: "join"; name: string; roomId: string }
-  | { type: "roomVisibility"; isPrivate: boolean }
   | { type: "match"; name: string }
   | { type: "cancelMatch" }
   | { type: "move"; index: number }

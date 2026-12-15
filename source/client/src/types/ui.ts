@@ -7,7 +7,6 @@ export type Account = {
 
 export type Dialog =
   | "auth"
-  | "rooms"
   | "history"
   | "leaderboard"
   | "replay"

@@ -69,7 +69,6 @@ export default function App() {
     onlineRoom,
     userId,
     connection,
-    rooms,
     onlineUsers,
     onlineCount,
     matchingCount,
@@ -463,13 +462,6 @@ export default function App() {
     setPlayMode("online");
     setDialog(null);
   }
-  function openRooms() {
-    if (account) {
-      if (onlineRoom?.bot) send({ type: "leave" });
-      setPlayMode("online");
-    }
-    setDialog("rooms");
-  }
   function requestLogin(message: string) {
     notify(message);
     setAuthMode("login");
@@ -595,13 +587,6 @@ export default function App() {
             <Icon name="grid" />
             <span className="nav-text">Bàn cờ</span>
             <span className="nav-active-dot" />
-          </button>
-          <button
-            className={`nav-item ${dialog === "rooms" ? "active" : ""}`}
-            onClick={openRooms}
-          >
-            <Icon name="rooms" />
-            <span className="nav-text">Phòng chơi</span><span className="count-badge">{rooms.length}</span>
           </button>
           <button
             className={`nav-item ${dialog === "onlinePlayers" ? "active" : ""}`}
@@ -748,9 +733,6 @@ export default function App() {
                   <span className="setup-card-icon"><Icon name="shuffle" size={25} /></span>
                   <span className="online-gate-kicker">GHÉP ĐẤU TỰ ĐỘNG</span>
                   <h2>{matching ? "Đang tìm đối thủ…" : "Tìm đối thủ phù hợp"}</h2>
-                  <p>{matching
-                    ? "Bạn đang ở trong hàng chờ. Có thể hủy bất cứ lúc nào nếu muốn chọn cách chơi khác."
-                    : "Vào hàng chờ và để server tự động kết nối bạn với một người chơi khác đang sẵn sàng."}</p>
                   <div className="matchmaking-stats">
                     <span><strong>{onlineCount}</strong> đang kết nối</span>
                     <span><strong>{matchingCount}</strong> đang chờ ghép</span>
@@ -763,28 +745,12 @@ export default function App() {
                     <Icon name="shuffle" size={18} />
                     {matching ? "Hủy tìm đối thủ" : "Bắt đầu ghép đấu"}
                   </button>
-                  <small>Hệ thống ghép tự động · Không cần mã phòng</small>
                 </article>
 
                 <article className="online-setup-card room-setup-card">
                   <span className="setup-card-icon"><Icon name="rooms" size={25} /></span>
                   <span className="online-gate-kicker">PHÒNG RIÊNG</span>
                   <h2>Tạo hoặc tìm phòng</h2>
-                  <p>Tạo phòng để mời bạn bè, xem danh sách phòng đang mở hoặc tham gia nhanh bằng mã.</p>
-                  <button
-                    className="button primary full setup-primary-action"
-                    disabled={connection !== "online" || matching}
-                    onClick={() => enterRoom()}
-                  >
-                    <Icon name="plus" size={18} />
-                    Tạo phòng mới
-                    <Icon name="arrow" size={17} />
-                  </button>
-                  <button className="button secondary full" type="button" onClick={() => setDialog("rooms")}>
-                    <Icon name="rooms" size={17} />
-                    Xem phòng đang mở{rooms.length ? ` · ${rooms.length}` : ""}
-                  </button>
-                  <div className="setup-divider"><span />hoặc nhập mã phòng<span /></div>
                   <form
                     className="setup-join-form"
                     onSubmit={(event) => {
@@ -803,6 +769,16 @@ export default function App() {
                       Vào phòng <Icon name="arrow" size={17} />
                     </button>
                   </form>
+                  <div className="setup-divider room-setup-divider"><span />hoặc tạo phòng mới<span /></div>
+                  <button
+                    className="button primary full setup-primary-action"
+                    disabled={connection !== "online" || matching}
+                    onClick={() => enterRoom()}
+                  >
+                    <Icon name="plus" size={18} />
+                    Tạo phòng mới
+                    <Icon name="arrow" size={17} />
+                  </button>
                 </article>
               </section>
             )}
@@ -1019,27 +995,6 @@ export default function App() {
                     <span className="field-label">Tài khoản</span>
                     <div style={{ fontWeight: 600, fontSize: "1.05rem" }}>{account ? `${account.name} (@${account.username})` : name}</div>
                   </div>
-                  {room.status === "waiting" && room.players[0]?.id === me && (
-                    <div className="room-visibility-card">
-                      <span className="field-label">Chế độ phòng</span>
-                      <div className="room-visibility-switch" role="group" aria-label="Chế độ phòng">
-                        <button
-                          type="button"
-                          className={room.isPrivate !== false ? "active" : ""}
-                          onClick={() => send({ type: "roomVisibility", isPrivate: true })}
-                        >
-                          Riêng tư
-                        </button>
-                        <button
-                          type="button"
-                          className={room.isPrivate === false ? "active" : ""}
-                          onClick={() => send({ type: "roomVisibility", isPrivate: false })}
-                        >
-                          Công khai
-                        </button>
-                      </div>
-                    </div>
-                  )}
                   <div className="invite-group">
                     <InvitePanel roomId={room.id} notify={notify} />
                   </div>
@@ -1125,9 +1080,7 @@ export default function App() {
                   ? 420
                   : dialog === "onlinePlayers"
                     ? 500
-                    : dialog === "rooms"
-                      ? 540
-                      : dialog === "leaderboard"
+                    : dialog === "leaderboard"
                         ? 720
                         : 600,
               width: "95vw",
@@ -1137,16 +1090,14 @@ export default function App() {
               <h2 id="modal-title">
                 {dialog === "auth"
                   ? account ? "Hồ sơ cá nhân" : "Đăng nhập tài khoản"
-                  : dialog === "rooms"
-                    ? "Tìm bạn cùng chơi"
-                    : dialog === "history"
+                  : dialog === "history"
                       ? "Những ván cờ đã qua"
                       : dialog === "leaderboard"
                         ? "Bảng xếp hạng"
                         : dialog === "replay"
                           ? "Xem lại ván đấu"
                           : dialog === "onlinePlayers" ? "Kỳ thủ trực tuyến" : dialog === "rename" ? "Đổi tên hiển thị" : dialog === "rules"
-                            ? "Caro, dễ chơi mà khó đoán."
+                            ? "Cách chơi"
                             : dialog === "resign"
                               ? "Dừng ván cờ tại đây?"
                               : dialog === "practice"
@@ -1317,54 +1268,6 @@ export default function App() {
                 }}
               />
             )}
-            {dialog === "rooms" && (
-              <>
-                <p className="modal-description">
-                  {account
-                    ? "Chọn phòng công khai đang chờ để tham gia."
-                    : "Danh sách phòng công khai đang chờ. Cần đăng nhập để tham gia."}
-                </p>
-                {rooms.length ? (
-                  <div className="room-list">
-                    {rooms.map((item) => {
-                      const isPrivateRoom = item.isPrivate !== false;
-                      return (
-                        <div className="room-row" key={item.id}>
-                          <span className="room-avatar">
-                            {item.host.charAt(0).toUpperCase()}
-                          </span>
-                          <div>
-                            <strong>Phòng của {item.host}</strong>
-                            <small>
-                              {isPrivateRoom ? "Riêng tư" : `Công khai · #${item.id}`} · Đang chờ · {item.count}/2 người chơi
-                            </small>
-                          </div>
-                          <div className="room-row-actions">
-                            {item.status === "waiting" && !isPrivateRoom && (
-                              <button className="button primary" disabled={isOnline || matching || connection !== "online"} onClick={() => enterRoom(item.id)}>Tham gia</button>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <div className="modal-empty">
-                    <Icon name="rooms" size={36} />
-                    <h3>Chưa có phòng công khai đang chờ.</h3>
-                    <p>Hãy tạo phòng mới để bạn bè cùng tham gia!</p>
-                  </div>
-                )}
-                <button
-                  className="button primary full"
-                  disabled={isOnline || matching || connection !== "online"}
-                  onClick={() => enterRoom()}
-                >
-                  <Icon name="plus" size={18} />
-                  Tạo phòng của bạn
-                </button>
-              </>
-            )}
             {dialog === "history" && (
               !account ? (
                 <div className="modal-empty history-login-empty">
@@ -1518,9 +1421,6 @@ export default function App() {
             {dialog === "replay" && replaySource && <ReplayPanel replay={replaySource} boardSize={boardSize} />}
             {dialog === "rules" && (
               <>
-                <p className="modal-description">
-                  Hai người, hai ký hiệu, một mục tiêu: nối 5 quân liên tiếp.
-                </p>
                 <ol className="rules-list">
                   <li>
                     <strong>X đi trước, O đi sau.</strong>
