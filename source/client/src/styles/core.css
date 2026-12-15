@@ -1044,10 +1044,28 @@ h1 > span {
   width: 100%;
   margin-top: 11px;
   font-size: 11px;
-  padding: 3px;
+  padding: 7px;
+  border: 1px solid #ffffff50;
+  border-radius: 8px;
 }
 .leave-button:hover {
   color: white;
+  background: #ffffff14;
+  border-color: #ffffff90;
+}
+.leave-button.button {
+  min-height: 46px;
+  padding: 12px 14px;
+  font-size: 13px;
+  color: white;
+  background: transparent;
+  border: 1px solid white;
+  box-shadow: none;
+}
+.leave-button.button:hover {
+  color: white;
+  background: #ffffff14;
+  border-color: white;
 }
 .chat-card {
   background: white;

@@ -124,8 +124,8 @@ export default function App() {
   const isSpectator = isOnline && myIndex === -1;
   const showOnlinePanels = Boolean(
     isOnline &&
-      onlineRoom &&
-      (isSpectator || room.players.length > 1 || room.moves.length > 0 || room.status === "finished"),
+    onlineRoom &&
+    (isSpectator || room.players.length > 1 || room.moves.length > 0 || room.status === "finished"),
   );
   const mySymbol = myIndex === 1 ? "O" : "X";
   const paused =
@@ -156,7 +156,7 @@ export default function App() {
           try {
             const saved = localStorage.getItem("caro-history-" + current.id);
             if (saved) setHistory(JSON.parse(saved));
-          } catch {}
+          } catch { }
         } else if (active) {
           setAccount(null);
           setName("Khách");
@@ -242,7 +242,7 @@ export default function App() {
       setHistory([]);
       try {
         localStorage.removeItem("caro-name");
-      } catch {}
+      } catch { }
       setPlayMode("practice");
       resetServerData(true);
       setDialog(null);
@@ -363,7 +363,7 @@ export default function App() {
       if (account) {
         try {
           localStorage.setItem("caro-history-" + account.id, JSON.stringify(next));
-        } catch {}
+        } catch { }
       }
       return next;
     });
@@ -677,36 +677,19 @@ export default function App() {
                 Một nước cờ. <span>Một kết nối.</span>
               </h1>
             </div>
-            {playMode === "online" && playerReady && (
-              <button
-                className="button secondary room-browse"
-                onClick={() => setDialog("rooms")}
-              >
-                <Icon name="rooms" size={18} />
-                Khám phá phòng
-                <Icon name="arrow" size={17} />
-              </button>
-            )}
           </section>
 
-        <section className="mode-picker" aria-label="Chọn chế độ chơi">
-          <div className="mode-options">
-            <button type="button" className={`mode-option ${playMode === "practice" ? "selected" : ""}`} aria-pressed={playMode === "practice"} onClick={choosePractice}>
-              <Icon name="bot" size={20} /><span>Đấu với máy<small>Luyện tập cùng Caro Bot</small></span>
-            </button>
-            <button type="button" className={`mode-option ${playMode === "online" ? "selected" : ""}`} aria-pressed={playMode === "online"} onClick={chooseOnline}>
-              <Icon name="link" size={20} /><span>Đấu online<small>Tạo phòng, mời bạn bằng QR</small></span>
-            </button>
-          </div>
-          {(playMode === "practice" || isSpectator || isOnline) && <p>{playMode === "practice"
-            ? "Bạn cầm X và đi trước. Bấm vào ô trống để đánh, Caro Bot sẽ tự đáp lại."
-            : isSpectator
-              ? `Bạn đang xem trực tiếp phòng #${room.id} cùng ${room.spectators || 0} khán giả.`
-              : isOnline
-                ? "Bạn đang ở phòng online. Chọn Đấu với máy để chuyển sang luyện tập."
-                : null}</p>}
-        </section>
-        {playMode === "online" && account && !isOnline && invitedRoom && (
+          <section className="mode-picker" aria-label="Chọn chế độ chơi">
+            <div className="mode-options">
+              <button type="button" className={`mode-option ${playMode === "practice" ? "selected" : ""}`} aria-pressed={playMode === "practice"} onClick={choosePractice}>
+                <Icon name="bot" size={20} /><span>Đấu với máy<small>Luyện tập cùng Caro Bot</small></span>
+              </button>
+              <button type="button" className={`mode-option ${playMode === "online" ? "selected" : ""}`} aria-pressed={playMode === "online"} onClick={chooseOnline}>
+                <Icon name="link" size={20} /><span>Đấu online<small>Tạo phòng, mời bạn bằng QR</small></span>
+              </button>
+            </div>
+          </section>
+          {playMode === "online" && account && !isOnline && invitedRoom && (
             <section
               className="invitation-banner"
               aria-label="Lời mời vào phòng"
@@ -1033,61 +1016,56 @@ export default function App() {
                   </div>
                 </section>
               ) : (
-              <section className="connect-card">
-                <div className="connect-decoration">
-                  ×<span>○</span>
-                </div>
-                <span className="card-overline">NIỀM VUI KHI CÓ ĐÔI</span>
-                <h2>Rủ bạn, đấu một ván.</h2>
-                <p>
-                  Một mã phòng. Hai người chơi.
-                  <br />
-                  Vô vàn nước cờ thú vị.
-                </p>
-                <div style={{ margin: "10px 0" }}>
-                  <span className="field-label">Tài khoản</span>
-                  <div style={{ fontWeight: 600, fontSize: "1.05rem" }}>{account ? `${account.name} (@${account.username})` : name}</div>
-                </div>
-                {!isSpectator && room.status === "waiting" && room.players[0]?.id === me && (
-                  <div className="room-visibility-card">
-                    <span className="field-label">Chế độ phòng</span>
-                    <div className="room-visibility-switch" role="group" aria-label="Chế độ phòng">
-                      <button
-                        type="button"
-                        className={room.isPrivate !== false ? "active" : ""}
-                        onClick={() => send({ type: "roomVisibility", isPrivate: true })}
-                      >
-                        Riêng tư
-                      </button>
-                      <button
-                        type="button"
-                        className={room.isPrivate === false ? "active" : ""}
-                        onClick={() => send({ type: "roomVisibility", isPrivate: false })}
-                      >
-                        Công khai
-                      </button>
-                    </div>
-                    <p>
-                      {room.isPrivate !== false
-                        ? "Chỉ người có mã mới vào chơi được; người khác chỉ vào xem."
-                        : "Đang tự động tìm đối thủ ghép trận và cho phép tham gia từ danh sách phòng."}
-                    </p>
+                <section className="connect-card">
+                  <div className="connect-decoration">
+                    ×<span>○</span>
                   </div>
-                )}
-                {!isSpectator && <InvitePanel roomId={room.id} notify={notify} />}
-                {isSpectator && <div className="spectator-card"><Icon name="eye" size={23} /><strong>Chế độ khán giả</strong><span>Bạn đang theo dõi ván cờ trực tiếp. Nước đi và chat chỉ dành cho hai người chơi.</span></div>}
-                <button
-                  className="leave-button"
-                  onClick={() => setDialog("leave")}
-                >
-                  <Icon name="exit" size={15} />
-                  Rời phòng
-                </button>
-                <div className="connect-footnote">
-                  <Icon name="shield" size={13} />
-                  {account ? `Tài khoản @${account.username}` : "Đang chơi online"}
-                </div>
-              </section>
+                  <h2>Rủ bạn, đấu một ván.</h2>
+                  <div style={{ margin: "10px 0" }}>
+                    <span className="field-label">Tài khoản</span>
+                    <div style={{ fontWeight: 600, fontSize: "1.05rem" }}>{account ? `${account.name} (@${account.username})` : name}</div>
+                  </div>
+                  {!isSpectator && room.status === "waiting" && room.players[0]?.id === me && (
+                    <div className="room-visibility-card">
+                      <span className="field-label">Chế độ phòng</span>
+                      <div className="room-visibility-switch" role="group" aria-label="Chế độ phòng">
+                        <button
+                          type="button"
+                          className={room.isPrivate !== false ? "active" : ""}
+                          onClick={() => send({ type: "roomVisibility", isPrivate: true })}
+                        >
+                          Riêng tư
+                        </button>
+                        <button
+                          type="button"
+                          className={room.isPrivate === false ? "active" : ""}
+                          onClick={() => send({ type: "roomVisibility", isPrivate: false })}
+                        >
+                          Công khai
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                  {!isSpectator && (
+                    <div className="invite-group">
+                      <InvitePanel roomId={room.id} notify={notify} />
+                    </div>
+                  )}
+                  {isSpectator && <div className="spectator-card"><Icon name="eye" size={23} /><strong>Chế độ khán giả</strong><span>Bạn đang theo dõi ván cờ trực tiếp. Nước đi và chat chỉ dành cho hai người chơi.</span></div>}
+                  <button
+                    className="button full leave-button"
+                    onClick={() => {
+                      if (room.status === "waiting" && room.players.length < 2) {
+                        send({ type: "leave" });
+                        return;
+                      }
+                      setDialog("leave");
+                    }}
+                  >
+                    <Icon name="exit" size={15} />
+                    Rời phòng
+                  </button>
+                </section>
               )}
             </aside>}
           </div>
@@ -1101,7 +1079,7 @@ export default function App() {
         </main>
       </div>
 
-            {invitation && (
+      {invitation && (
         <div className="modal-backdrop" style={{ zIndex: 9999 }}>
           <div className="modal" role="dialog" aria-modal="true" style={{ maxWidth: 420 }}>
             <div className="modal-header"><h2>Lời mời thách đấu</h2></div>
@@ -1169,20 +1147,20 @@ export default function App() {
                 {dialog === "auth"
                   ? account ? "Hồ sơ cá nhân" : "Đăng nhập tài khoản"
                   : dialog === "rooms"
-                  ? "Tìm bạn cùng chơi"
-                  : dialog === "history"
-                    ? "Những ván cờ đã qua"
-                  : dialog === "leaderboard"
-                    ? "Bảng xếp hạng"
-                  : dialog === "replay"
-                    ? "Xem lại ván đấu"
-                    : dialog === "onlinePlayers" ? "Kỳ thủ trực tuyến" : dialog === "rename" ? "Đổi tên hiển thị" : dialog === "rules"
-                      ? "Caro, dễ chơi mà khó đoán."
-                      : dialog === "resign"
-                        ? "Dừng ván cờ tại đây?"
-                      : dialog === "practice"
-                        ? "Chuyển sang đấu với máy?"
-                        : "Bạn muốn rời phòng?"}
+                    ? "Tìm bạn cùng chơi"
+                    : dialog === "history"
+                      ? "Những ván cờ đã qua"
+                      : dialog === "leaderboard"
+                        ? "Bảng xếp hạng"
+                        : dialog === "replay"
+                          ? "Xem lại ván đấu"
+                          : dialog === "onlinePlayers" ? "Kỳ thủ trực tuyến" : dialog === "rename" ? "Đổi tên hiển thị" : dialog === "rules"
+                            ? "Caro, dễ chơi mà khó đoán."
+                            : dialog === "resign"
+                              ? "Dừng ván cờ tại đây?"
+                              : dialog === "practice"
+                                ? "Chuyển sang đấu với máy?"
+                                : "Bạn muốn rời phòng?"}
               </h2>
               <button
                 className="icon-button"
@@ -1296,7 +1274,7 @@ export default function App() {
                 }
                 send({ type: "rename", name: trimmed });
                 setName(trimmed);
-                try { localStorage.setItem("caro-name", trimmed); } catch {}
+                try { localStorage.setItem("caro-name", trimmed); } catch { }
                 notify("Đã đổi tên thành công: " + trimmed);
                 setDialog(null);
               }}>
@@ -1415,52 +1393,52 @@ export default function App() {
                   </button>
                 </div>
               ) : (
-              <>
-                {serverHistory.length || localOnlyHistory.length ? (
-                  <div className="history-list">
-                    {serverHistory.map((match) => {
-                      const opponent = match.players.find((p) => p.id !== profileId);
-                      const result = !match.winner ? "Hòa" : match.winner === profileId ? "Thắng" : "Thua";
-                      return <div className="history-row" key={match.id}>
-                        <span className={`result-badge ${result === "Thắng" ? "win" : result === "Thua" ? "loss" : ""}`}>{result}</span>
-                        <div><strong>vs. {opponent?.name || "Đối thủ"}</strong><small>{serverMatchMode(match)} · {match.moves.length} nước đi</small></div>
-                        <time>{new Date(match.at).toLocaleString("vi-VN", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</time>
-                        <button className="button secondary" onClick={() => openReplay(match)}>Xem lại</button>
-                      </div>;
-                    })}
-                    {localOnlyHistory.map((item) => (
-                      <div className="history-row" key={item.id}>
-                        <span
-                          className={`result-badge ${item.result === "Thắng" ? "win" : item.result === "Thua" ? "loss" : ""}`}
-                        >
-                          {item.result}
-                        </span>
-                        <div>
-                          <strong>vs. {item.opponent}</strong>
-                          <small>
-                            {item.mode} · {item.moves} nước đi
-                          </small>
+                <>
+                  {serverHistory.length || localOnlyHistory.length ? (
+                    <div className="history-list">
+                      {serverHistory.map((match) => {
+                        const opponent = match.players.find((p) => p.id !== profileId);
+                        const result = !match.winner ? "Hòa" : match.winner === profileId ? "Thắng" : "Thua";
+                        return <div className="history-row" key={match.id}>
+                          <span className={`result-badge ${result === "Thắng" ? "win" : result === "Thua" ? "loss" : ""}`}>{result}</span>
+                          <div><strong>vs. {opponent?.name || "Đối thủ"}</strong><small>{serverMatchMode(match)} · {match.moves.length} nước đi</small></div>
+                          <time>{new Date(match.at).toLocaleString("vi-VN", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</time>
+                          <button className="button secondary" onClick={() => openReplay(match)}>Xem lại</button>
+                        </div>;
+                      })}
+                      {localOnlyHistory.map((item) => (
+                        <div className="history-row" key={item.id}>
+                          <span
+                            className={`result-badge ${item.result === "Thắng" ? "win" : item.result === "Thua" ? "loss" : ""}`}
+                          >
+                            {item.result}
+                          </span>
+                          <div>
+                            <strong>vs. {item.opponent}</strong>
+                            <small>
+                              {item.mode} · {item.moves} nước đi
+                            </small>
+                          </div>
+                          <time>
+                            {new Date(item.at).toLocaleString("vi-VN", {
+                              day: "2-digit",
+                              month: "2-digit",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </time>
+                          {item.sequence && <button className="button secondary" onClick={() => openReplay({ id: item.id, players: item.players || [{ name: "Bạn" }, { name: "Caro Bot" }], moves: item.sequence!, reason: null })}>Xem lại</button>}
                         </div>
-                        <time>
-                          {new Date(item.at).toLocaleString("vi-VN", {
-                            day: "2-digit",
-                            month: "2-digit",
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })}
-                        </time>
-                        {item.sequence && <button className="button secondary" onClick={() => openReplay({ id: item.id, players: item.players || [{ name: "Bạn" }, { name: "Caro Bot" }], moves: item.sequence!, reason: null })}>Xem lại</button>}
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="modal-empty">
-                    <Icon name="history" size={36} />
-                    <h3>Câu chuyện của bạn bắt đầu từ đây.</h3>
-                    <p>Hoàn thành một ván cờ để lưu dấu hành trình.</p>
-                  </div>
-                )}
-              </>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="modal-empty">
+                      <Icon name="history" size={36} />
+                      <h3>Câu chuyện của bạn bắt đầu từ đây.</h3>
+                      <p>Hoàn thành một ván cờ để lưu dấu hành trình.</p>
+                    </div>
+                  )}
+                </>
               )
             )}
             {dialog === "leaderboard" && (
@@ -1599,10 +1577,10 @@ export default function App() {
                   {dialog === "practice"
                     ? "Rời ván online đang chơi sẽ tính là thua. Sau đó bạn sẽ bắt đầu một ván mới với Caro Bot."
                     : dialog === "resign"
-                    ? "Đầu hàng sẽ tính là thua ván này. Bạn có thể bắt đầu một ván mới sau đó."
-                    : room.status === "playing" && !isSpectator
-                      ? "Rời phòng trong lúc chơi sẽ tính là thua. Đối thủ vẫn có thể xem kết quả ván đấu."
-                      : "Bạn sẽ quay về bàn cờ luyện tập với máy."}
+                      ? "Đầu hàng sẽ tính là thua ván này. Bạn có thể bắt đầu một ván mới sau đó."
+                      : room.status === "playing" && !isSpectator
+                        ? "Rời phòng trong lúc chơi sẽ tính là thua. Đối thủ vẫn có thể xem kết quả ván đấu."
+                        : "Bạn sẽ quay về bàn cờ luyện tập với máy."}
                 </p>
                 <div className="confirm-actions">
                   <button

@@ -4,6 +4,19 @@
   text-align: center;
   margin: 15px 0 4px;
 }
+.invite-group {
+  display: flex;
+  flex-direction: column;
+}
+.invite-group .invite-label {
+  margin: 0 0 6px;
+}
+.invite-group .invite-code {
+  margin: 0 0 8px;
+}
+.invite-group .qr-invite {
+  margin: 0;
+}
 .qr-invite h3 {
   font-size: 12px;
   font-weight: 550;
@@ -12,8 +25,8 @@
 }
 .invite-qr {
   display: block;
-  width: 152px;
-  height: 152px;
+  width: 192px;
+  height: 192px;
   max-width: 100%;
   margin: 0 auto 12px;
   border-radius: 10px;
@@ -42,17 +55,7 @@
   background: white;
   color: #433557;
 }
-.invite-url {
-  display: block;
-  font-size: 10px;
-  color: #f5eaff;
-  line-height: 1.8;
-  overflow-wrap: anywhere;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  user-select: all;
-  margin: 10px 0;
-}
+
 .qr-help,
 .qr-placeholder {
   font-size: 10px;
@@ -138,11 +141,8 @@
     font-size: 11px;
   }
   .invite-qr {
-    width: 176px;
-    height: 176px;
-  }
-  .invite-url {
-    font-size: 12px;
+    width: 192px;
+    height: 192px;
   }
   .qr-network-note {
     font-size: 10px;
@@ -203,8 +203,10 @@
 @media(max-width:560px){.online-gate-card{min-height:390px;padding:31px 18px}.online-gate-card h2{font-size:21px}.online-name-form>div{flex-direction:column}.online-name-form .button{width:100%}.online-setup-card{padding:21px;border-radius:17px}.online-setup-card h2{font-size:20px}.setup-join-form{flex-direction:column}.setup-join-form .button{width:100%;justify-content:center}}
 @media(max-width:560px){.rematch-response{width:100%;margin-left:0}.rematch-response>span{text-align:left}.rematch-response .button{flex:1}}
 .game-layout.practice-layout,.game-layout.online-layout{align-items:stretch}
+.game-layout.online-layout>.game-card{align-self:start}
 .right-column.practice-side,.right-column.online-live-side{height:0;min-height:100%;gap:12px}
 .right-column.online-waiting-side{height:100%;min-height:0}
+.online-waiting-side>.connect-card{display:flex;flex:1;flex-direction:column;justify-content:space-between}
 .right-tab-card .game-actions{border:0;border-top:1px solid #e8eeee;border-radius:0;padding:10px 12px;background:#fdfefe;box-shadow:none;flex-shrink:0;justify-content:space-between;flex-wrap:wrap;gap:8px}
 .right-tab-card .game-actions .text-button{flex:1;justify-content:center;padding:8px 10px;font-size:12px}
 .right-tab-card .game-actions .text-button.primary-action{background:#e7f6f2;border-color:#bfe3de;color:#087a73}

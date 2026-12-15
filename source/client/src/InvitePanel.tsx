@@ -87,7 +87,7 @@ export default function InvitePanel({
     setQrError(false);
     if (inviteUrl) {
       QRCode.toDataURL(inviteUrl, {
-        width: 224,
+        width: 256,
         margin: 3,
         errorCorrectionLevel: "M",
         color: { dark: "#34264f", light: "#ffffff" },
@@ -109,7 +109,7 @@ export default function InvitePanel({
       await navigator.clipboard.writeText(inviteUrl);
       notify("Đã sao chép link mời dùng được trên điện thoại!");
     } catch {
-      notify("Hãy nhấn giữ hoặc chọn đường link bên dưới để sao chép.");
+      notify("Không thể sao chép link mời. Hãy thử lại trên trình duyệt hỗ trợ sao chép.");
     }
   }
 
@@ -125,8 +125,8 @@ export default function InvitePanel({
           <img
             className="invite-qr"
             src={qr}
-            width={152}
-            height={152}
+            width={192}
+            height={192}
             alt={`Mã QR vào phòng ${roomId}`}
           />
         ) : (
@@ -134,7 +134,7 @@ export default function InvitePanel({
             {!loaded
               ? "Đang tìm địa chỉ kết nối…"
               : qrError
-                ? "Không tạo được QR. Bạn vẫn có thể dùng link bên dưới."
+                ? "Không tạo được QR. Bạn vẫn có thể sao chép link mời bên dưới."
                 : !inviteUrl
                   ? "Chưa tìm thấy IPv4 mạng LAN. Kết nối máy tính với Wi-Fi rồi tải lại trang."
                   : "Đang tạo mã QR…"}
@@ -157,19 +157,9 @@ export default function InvitePanel({
           </>
         )}
         {inviteUrl && (
-          <>
-            <a
-              className="invite-url"
-              href={inviteUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {inviteUrl}
-            </a>
-            <button className="button white full" onClick={copy}>
-              Sao chép link mời
-            </button>
-          </>
+          <button className="button white full" onClick={copy}>
+            Sao chép link mời
+          </button>
         )}
       </div>
     </>

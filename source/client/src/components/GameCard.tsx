@@ -192,8 +192,7 @@ export default function GameCard({
       </div>
 
       <div className="board-bottom">
-        <span><span className="tiny-dot" />{shownMoveCount.toString().padStart(2, "0")} nước đi</span>
-        <span>{isOnline ? `Phòng #${room.id}` : `${size} × ${size}`} <i /> {isSpectator ? `Đang xem (${room.spectators || 0})` : "5 quân liên tiếp"}</span>
+        <span>{isOnline ? `Phòng #${room.id}` : `${size} × ${size}`}</span>
         <button className="icon-button" title={sound ? "Tắt âm thanh" : "Bật âm thanh"} aria-label={sound ? "Tắt âm thanh" : "Bật âm thanh"} onClick={onToggleSound}>
           <Icon name={sound ? "volume" : "mute"} size={18} />
         </button>

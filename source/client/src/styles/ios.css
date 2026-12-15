@@ -293,7 +293,7 @@ h1 > span { color: #0a84ff; font-weight: 780; }
 .join-form input::placeholder { color: #dfedff; }
 .or-divider, .leave-button { color: #e1f0ff; }
 .invite-code { border-color: rgb(255 255 255 / 65%); border-radius: 13px; }
-.qr-invite h3, .invite-url { color: white; }
+.qr-invite h3 { color: white; }
 .qr-invite label, .qr-help, .qr-placeholder, .qr-network-note { color: #e7f3ff; }
 .qr-invite select { background: #2178e8; border-color: rgb(255 255 255 / 50%); border-radius: 11px; }
 .qr-invite select option { color: #233b5b; }
