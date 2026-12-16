@@ -7,7 +7,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/** In-memory state for a room and its current Caro round. */
 public class Room {
     public String id, round = UUID.randomUUID().toString(), turn = "X", status = "waiting", winner, reason;
     public boolean bot;

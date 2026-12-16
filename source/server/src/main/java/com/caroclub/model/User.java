@@ -9,7 +9,6 @@ import org.springframework.data.annotation.Transient;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
-/** Persistent login identity with transient connection and room state. */
 @Document("users")
 public class User {
     @Id public String id = UUID.randomUUID().toString();

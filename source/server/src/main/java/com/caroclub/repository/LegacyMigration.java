@@ -249,7 +249,6 @@ final class LegacyMigration {
     private static class LegacyProfile {
         @Id public String id;
         public String name;
-        public String tokenHash;
     }
 
     private static class LegacyAccount {
@@ -294,15 +293,12 @@ final class LegacyMigration {
     }
 
     private static class LegacyStoredMove {
-        public Integer step;
         public Integer index;
-        public String symbol;
     }
 
     private static class MigrationState {
         @Id public String id;
-        public MigrationState() {}
-        MigrationState(String id) { this.id = id; }
+        public MigrationState(String id) { this.id = id; }
     }
 
 }
