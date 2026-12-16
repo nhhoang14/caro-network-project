@@ -17,6 +17,9 @@ const socket = net.createConnection({ port: TCP_PORT, host: TCP_HOST }, () => {
 });
 
 let currentRoom = null;
+let leftRoomId = null;
+let onlineUsers = [];
+let seenMessages = new Set();
 let myUserId = null;
 let myName = "Người chơi";
 let boardSize = 15;
@@ -69,6 +72,7 @@ function handleMessage(msg) {
       boardSize = msg.boardSize;
     }
     currentRoom = null;
+    leftRoomId = null;
     console.log(`[Chào mừng] ID: ${myUserId} | Tên: ${myName} | Bàn cờ: ${boardSize}x${boardSize}`);
     if (!helpShown) printHelp();
     helpShown = true;
@@ -84,8 +88,9 @@ function handleMessage(msg) {
   } else if (msg.type === "error") {
     console.log(`\n❌ [Lỗi]: ${msg.message}`);
   } else if (msg.type === "lobby") {
+    onlineUsers = msg.users || [];
     if (!currentRoom) {
-      console.log(`[Sảnh chờ] Đang online: ${msg.online} | Đang tìm trận: ${msg.matching || 0} | Số phòng: ${msg.rooms?.length || 0}`);
+      console.log(`[Sảnh chờ] Đang online: ${msg.online} | Đang tìm trận: ${msg.matching || 0}`);
     }
   } else if (msg.type === "invitation") {
     console.log(`\n🔔 [LỜI MỜI THÁCH ĐẤU]`);
@@ -97,12 +102,39 @@ function handleMessage(msg) {
   } else if (msg.type === "matchmaking") {
     if (msg.waiting) console.log("⏳ Đang tìm đối thủ trong hàng chờ... (gõ 'cancel' để hủy)");
   } else if (msg.type === "left") {
+    const forfeited = currentRoom?.status === "playing" && !currentRoom.bot;
+    leftRoomId = currentRoom?.id ?? null;
     currentRoom = null;
-    console.log("👋 Bạn đã rời khỏi phòng chơi.");
+    console.log("👋 Bạn đã rời khỏi phòng chơi." + (forfeited ? " Ván đang chơi được tính là thua." : ""));
   } else if (msg.type === "room") {
-    currentRoom = msg.room;
-    renderBoard(msg.room);
+    // Rời giữa ván: server còn gửi kết quả của phòng cũ sau gói "left".
+    if (msg.room.id !== leftRoomId) showRoom(msg.room);
   }
+}
+
+function showRoom(room) {
+  const sameRoom = currentRoom?.id === room.id;
+  if (!sameRoom) seenMessages = new Set();
+  const newMessages = (room.messages || []).filter((m) => !seenMessages.has(m.id));
+  newMessages.forEach((m) => seenMessages.add(m.id));
+  currentRoom = room;
+
+  // Chat cũng được gửi bằng gói "room"; khi đó bàn cờ không đổi nên không cần vẽ lại.
+  if (!sameRoom || newMessages.length === 0) renderBoard(room);
+  for (const m of newMessages) {
+    console.log(`💬 ${m.name}${m.userId === myUserId ? " (bạn)" : ""}: ${m.text}`);
+  }
+}
+
+const USER_STATUS = { idle: "Rảnh", waiting: "Trong phòng", matching: "Đang tìm trận", playing: "Đang chơi" };
+
+function printOnlineUsers() {
+  console.log(`\nNGƯỜI CHƠI ONLINE (${onlineUsers.length}):`);
+  for (const user of onlineUsers) {
+    const me = user.id === myUserId ? " (bạn)" : "";
+    console.log(`  ${user.name}${me} | ${USER_STATUS[user.status] || user.status} | ID: ${user.id}`);
+  }
+  console.log("Mời thi đấu: invite <id_người>");
 }
 
 function renderBoard(room) {
@@ -115,7 +147,7 @@ function renderBoard(room) {
   console.log(`Người chơi: [X] ${p1}  vs  [O] ${p2}`);
 
   if (room.status === "playing") {
-    console.log(`👉 LƯỢT ĐÁNH: Quân ${room.turn} | Thời gian còn lại: ${room.deadline ? Math.max(0, Math.round((room.deadline - Date.now()) / 1000)) + "s" : "..."}`);
+    console.log(`👉 LƯỢT ĐÁNH: Quân ${room.turn}`);
   } else if (room.status === "finished") {
     if (room.winner) {
       const winnerName = room.players.find((p) => p.id === room.winner)?.name || "Người chơi";
@@ -141,6 +173,11 @@ function renderBoard(room) {
     console.log(rowStr);
   }
   console.log("========================================================");
+
+  if (room.status === "finished" && room.rematch?.length) {
+    if (room.rematch.includes(myUserId)) console.log("⏳ Đã đề nghị chơi lại, đang chờ đối thủ đồng ý.");
+    else console.log("🔁 Đối thủ đề nghị chơi lại. Nhập: rematch (đồng ý) hoặc leave (rời phòng)");
+  }
 }
 
 function printHelp() {
@@ -164,6 +201,8 @@ DANH SÁCH LỆNH CONSOLE TCP:
   leave               : Rời phòng
   list                : Xem danh sách người chơi online
   invite <id_người>   : Mời người chơi khác thi đấu
+  accept <id_lời_mời> : Đồng ý lời mời thách đấu
+  decline <id_lời_mời>: Từ chối lời mời thách đấu
   help                : Xem lại danh sách lệnh
 `);
 }
@@ -233,7 +272,7 @@ rl.on("line", (line) => {
   } else if (cmd === "leave") {
     send({ type: "leave" });
   } else if (cmd === "list") {
-    send({ type: "stats" });
+    printOnlineUsers();
   } else if (cmd === "invite") {
     if (parts[1]) send({ type: "invite", targetUserId: parts[1], name: myName });
     else console.log("Cú pháp: invite <user_id>");
