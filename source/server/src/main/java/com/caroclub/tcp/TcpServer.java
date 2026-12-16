@@ -13,6 +13,7 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketException;
 import java.nio.charset.StandardCharsets;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
@@ -123,6 +124,9 @@ public class TcpServer implements InitializingBean, DisposableBean {
     private final class ClientHandler implements Runnable {
         private final Socket socket;
         private RoomService.Connected connected;
+        private boolean loggedIn;
+        /** Phiên do lệnh login tạo ra; không gồm token mượn từ trình duyệt qua hello. */
+        private String issuedToken;
 
         ClientHandler(Socket socket) {
             this.socket = socket;
@@ -165,21 +169,19 @@ public class TcpServer implements InitializingBean, DisposableBean {
                         String authToken = data.path("authToken").isTextual() ? data.path("authToken").asText() : null;
                         AuthService.AccountView account = authService.fromToken(authToken);
 
-                        connected = roomService.connect(token, obj -> {
-                            try {
-                                sendFrame(out, obj);
-                            } catch (Exception e) {
-                                try { socket.close(); } catch (IOException ignored) {}
-                            }
-                        }, () -> {
-                            try { socket.close(); } catch (IOException ignored) {}
-                        }, profileToken, account == null ? null : account.id(),
-                                account == null ? null : account.username(),
-                                account == null ? null : account.name());
+                        connect(out, token, profileToken, account);
                     } else {
                         String type = data.path("type").asText("");
                         if ("ping".equals(type)) {
                             sendFrame(out, json.createObjectNode().put("type", "pong"));
+                            continue;
+                        }
+                        if ("login".equals(type)) {
+                            login(out, data);
+                            continue;
+                        }
+                        if ("logout".equals(type)) {
+                            logout(out);
                             continue;
                         }
                         roomService.handle(connected.user(), data);
@@ -192,7 +194,52 @@ public class TcpServer implements InitializingBean, DisposableBean {
                 if (connected != null) {
                     roomService.disconnect(connected.user(), connected.connectionId());
                 }
+                // Token này không được gửi cho client nên không còn ai dùng sau khi ngắt kết nối.
+                authService.logout(issuedToken);
             }
+        }
+
+        private void connect(DataOutputStream out, String token, String profileToken, AuthService.AccountView account) {
+            loggedIn = account != null;
+            connected = roomService.connect(token, obj -> {
+                try {
+                    sendFrame(out, obj);
+                } catch (Exception e) {
+                    try { socket.close(); } catch (IOException ignored) {}
+                }
+            }, () -> {
+                try { socket.close(); } catch (IOException ignored) {}
+            }, profileToken, account == null ? null : account.id(),
+                    account == null ? null : account.username(),
+                    account == null ? null : account.name());
+        }
+
+        private void login(DataOutputStream out, JsonNode data) throws IOException {
+            AuthService.LoginResult result;
+            try {
+                result = authService.login(data.path("username").asText(""), data.path("password").asText(""),
+                        socket.getInetAddress().getHostAddress());
+            } catch (AuthService.AuthError e) {
+                sendFrame(out, Map.of("type", "error", "message", e.getMessage()));
+                return;
+            }
+            authService.logout(issuedToken);
+            issuedToken = result.token();
+            roomService.disconnect(connected.user(), connected.connectionId());
+            sendFrame(out, Map.of("type", "loggedIn", "username", result.account().username()));
+            connect(out, null, null, result.account());
+        }
+
+        private void logout(DataOutputStream out) throws IOException {
+            if (!loggedIn) {
+                sendFrame(out, Map.of("type", "error", "message", "Bạn chưa đăng nhập."));
+                return;
+            }
+            authService.logout(issuedToken);
+            issuedToken = null;
+            roomService.disconnect(connected.user(), connected.connectionId());
+            sendFrame(out, Map.of("type", "loggedOut"));
+            connect(out, null, null, null);
         }
 
         private void sendFrame(DataOutputStream out, Object obj) throws IOException {
