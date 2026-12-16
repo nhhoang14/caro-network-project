@@ -41,6 +41,8 @@ public class MongoHistoryStore implements HistoryStore {
     private final Map<String, User> memoryUsers = new ConcurrentHashMap<>();
     private final Map<String, UserDetail> memoryUserDetails = new ConcurrentHashMap<>();
     private final List<Match> memoryMatches = new CopyOnWriteArrayList<>();
+    /** Ván không có nước đi ở cả định dạng cũ (ví dụ đầu hàng ngay), không cần tra cứu lại. */
+    private final Set<String> matchesWithoutMoves = ConcurrentHashMap.newKeySet();
 
     public MongoHistoryStore(MongoTemplate mongo, ObjectMapper json, @Value("${caro.legacy-history-file:}") String legacyFile) {
         this.mongo = mongo;
@@ -154,6 +156,7 @@ public class MongoHistoryStore implements HistoryStore {
     }
 
     private List<Match> withMoves(List<Match> matches) {
+        List<Match> unresolved = new ArrayList<>();
         for (Match match : matches) {
             if (match.moves != null && !match.moves.isEmpty()) {
                 List<MatchMove> ordered = orderedMoves(match.moves);
@@ -163,28 +166,38 @@ public class MongoHistoryStore implements HistoryStore {
                 }
                 continue;
             }
-            List<LegacyMoveDocument> details = mongo.find(
-                    Query.query(Criteria.where("matchId").is(match.id))
-                            .with(Sort.by(Sort.Direction.ASC, "sequence")),
-                    LegacyMoveDocument.class, "matchdetails");
-            if (!details.isEmpty()) {
-                match.moves = details.stream().map(detail -> new MatchMove(detail.sequence, detail.index)).toList();
-                mongo.save(match);
-                continue;
-            }
-            LegacyMatchDetails legacyDetails = mongo.findById(match.id, LegacyMatchDetails.class, "matchdetails");
-            if (legacyDetails != null && legacyDetails.moves != null) {
-                match.moves = migrateMoves(legacyDetails.moves);
-                mongo.save(match);
-                continue;
-            }
-            LegacyMatchMoves legacy = mongo.findById(match.id, LegacyMatchMoves.class, "matches");
-            if (legacy != null && legacy.moves != null) {
-                match.moves = migrateMoves(legacy.moves);
-                mongo.save(match);
-            }
+            if (!matchesWithoutMoves.contains(match.id)) unresolved.add(match);
         }
+        if (!unresolved.isEmpty()) loadLegacyMoves(unresolved);
         return matches;
+    }
+
+    /** Tra cứu theo lô: hàm này chạy khi RoomService đang giữ khóa nên không được truy vấn riêng từng ván. */
+    private void loadLegacyMoves(List<Match> matches) {
+        List<String> ids = matches.stream().map(match -> match.id).toList();
+        Map<String, List<MatchMove>> moves = new HashMap<>();
+        for (LegacyMatchMoves legacy : mongo.find(Query.query(Criteria.where("_id").in(ids)),
+                LegacyMatchMoves.class, "matches"))
+            if (legacy.moves != null) moves.put(legacy.id, migrateMoves(legacy.moves));
+        for (LegacyMatchDetails legacy : mongo.find(Query.query(Criteria.where("_id").in(ids)),
+                LegacyMatchDetails.class, "matchdetails"))
+            if (legacy.moves != null) moves.put(legacy.id, migrateMoves(legacy.moves));
+        Map<String, List<MatchMove>> numbered = new HashMap<>();
+        for (LegacyMoveDocument detail : mongo.find(Query.query(Criteria.where("matchId").in(ids))
+                .with(Sort.by(Sort.Direction.ASC, "sequence")), LegacyMoveDocument.class, "matchdetails"))
+            numbered.computeIfAbsent(detail.matchId, id -> new ArrayList<>())
+                    .add(new MatchMove(detail.sequence, detail.index));
+        moves.putAll(numbered);
+
+        for (Match match : matches) {
+            List<MatchMove> found = moves.getOrDefault(match.id, List.of());
+            if (found.isEmpty()) {
+                matchesWithoutMoves.add(match.id);
+                continue;
+            }
+            match.moves = found;
+            mongo.save(match);
+        }
     }
 
     private static List<MatchMove> orderedMoves(List<MatchMove> moves) {
