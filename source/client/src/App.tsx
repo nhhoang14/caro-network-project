@@ -15,7 +15,6 @@ import { loadStored, saveStored } from "./lib/storage";
 import { localHistoryWithoutServerDuplicates, serverMatchMode } from "./lib/matchHistory";
 import { validateAuth, type AuthField, type AuthFieldErrors } from "./lib/authValidation";
 import GamePage from "./pages/GamePage";
-import OnlineSetupPage from "./pages/OnlineSetupPage";
 import { authenticate, endSession, getCurrentAccount } from "./services/authApi";
 import type { Account, Dialog, HistoryItem, Room } from "./types";
 
