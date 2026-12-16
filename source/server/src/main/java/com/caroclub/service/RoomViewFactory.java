@@ -35,7 +35,7 @@ final class RoomViewFactory {
                 "reason", room.reason, "deadline", room.remaining != null ? null : room.deadline,
                 "remaining", room.remaining, "turnStartedAt", room.turnStartedAt,
                 "totalRemainingX", room.totalRemainingX, "totalRemainingO", room.totalRemainingO,
-                "messages", room.messages, "rematch", new ArrayList<>(room.rematch),
+                "messages", room.messages, "rematch", room.rematch,
                 "drawOfferedBy", room.drawOfferedBy, "serverTime", serverTime);
     }
 

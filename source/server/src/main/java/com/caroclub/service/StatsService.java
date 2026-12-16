@@ -16,7 +16,6 @@ import java.util.Set;
 import java.util.TreeSet;
 import org.springframework.stereotype.Service;
 
-/** One writer updates the recent matches. Readers only see completed, immutable snapshots. */
 @Service
 public class StatsService {
     private static final Comparator<Match> NEWEST = Comparator.comparingLong((Match m) -> m.at)
@@ -86,8 +85,8 @@ public class StatsService {
         names.put(id, name);
         PlayerStats player = players.get(id);
         if (player == null) return;
-        Set<String> changed = new HashSet<>();
-        for (Match match : player.games) changed.addAll(ids(match));
+        Set<String> changed = new HashSet<>(player.opponents.keySet());
+        changed.add(id);
         publish(changed);
     }
 
@@ -114,9 +113,11 @@ public class StatsService {
         for (PlayerStats p : players.values()) points.put(p.id, p.points());
         // An opponent's new result can change a tie-break for a player who didn't play.
         for (PlayerStats p : players.values()) p.updateOpponentScore(points);
-        List<PlayerStats> top = players.values().stream().sorted(PlayerStats.ORDER).limit(20).toList();
+        var order = Comparator.comparingDouble((PlayerStats p) -> points.get(p.id)).reversed()
+                .thenComparing(PlayerStats.TIE_BREAKERS);
         ArrayNode table = JSON.createArrayNode();
-        top.forEach(player -> table.add(player.line(names.get(player.id))));
+        players.values().stream().sorted(order).limit(20)
+                .forEach(p -> table.add(p.line(names.get(p.id), points.get(p.id))));
         current = new Snapshot(Map.copyOf(points), table, Map.copyOf(histories));
     }
 
@@ -133,8 +134,8 @@ public class StatsService {
     }
 
     private static final class PlayerStats {
-        static final Comparator<PlayerStats> ORDER = Comparator.comparingDouble(PlayerStats::points).reversed()
-                .thenComparing(Comparator.comparingDouble((PlayerStats p) -> p.opponentScore).reversed())
+        static final Comparator<PlayerStats> TIE_BREAKERS =
+                Comparator.comparingDouble((PlayerStats p) -> p.opponentScore).reversed()
                 .thenComparingDouble(p -> p.winMoves)
                 .thenComparing(Comparator.comparingDouble((PlayerStats p) -> p.lossMoves).reversed())
                 .thenComparingInt(p -> -p.games.size()).thenComparing(p -> p.id);
@@ -156,7 +157,6 @@ public class StatsService {
             return points;
         }
 
-        // +1 for a completed game and -1 when it leaves the recent-match window.
         void applyResult(Match match, int delta) {
             for (MatchPlayer p : match.players) {
                 if (p.bot || p.id == null || id.equals(p.id)) continue;
@@ -184,8 +184,8 @@ public class StatsService {
             opponentScore = count == 0 ? 0 : sum / count;
         }
 
-        ObjectNode line(String name) {
-            return JSON.createObjectNode().put("id", id).put("name", name).put("score", points())
+        ObjectNode line(String name, double score) {
+            return JSON.createObjectNode().put("id", id).put("name", name).put("score", score)
                     .put("wins", wins).put("draws", draws).put("losses", losses).put("played", games.size())
                     .put("avgWinMoves", wins == 0 ? 0 : rounded(winMoves))
                     .put("avgLossMoves", rounded(lossMoves));

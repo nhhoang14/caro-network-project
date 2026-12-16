@@ -1,14 +1,12 @@
 package com.caroclub.controller;
 
-import com.caroclub.service.AuthService;
-import com.caroclub.util.ConnectionPolicy;
 import com.caroclub.network.CaroSocketHandler;
 import com.caroclub.network.TcpServer;
+import com.caroclub.service.AuthService;
 
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Duration;
 import java.util.Map;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -29,13 +27,13 @@ public class AuthController {
     private final AuthService auth;
     private final CaroSocketHandler sockets;
     private final TcpServer tcp;
-    private final String publicUrl;
-    public AuthController(AuthService auth, CaroSocketHandler sockets, TcpServer tcp, @Value("${caro.public-url:}") String publicUrl) {
+
+    public AuthController(AuthService auth, CaroSocketHandler sockets, TcpServer tcp) {
         this.auth = auth;
         this.sockets = sockets;
         this.tcp = tcp;
-        this.publicUrl = ConnectionPolicy.normalizePublicUrl(publicUrl);
     }
+
     public record Credentials(String username, String password) {}
     public record AuthState(AuthService.AccountView account) {}
 
@@ -49,13 +47,16 @@ public class AuthController {
         if (!"1".equals(requestedBy)) throw new AuthService.AuthError(403, "Yêu cầu không hợp lệ.");
         String origin = request.getHeader(HttpHeaders.ORIGIN);
         if (origin == null) return;
+
         String host = request.getHeader(HttpHeaders.HOST);
-        if (!ConnectionPolicy.allowedOrigin(origin, host, publicUrl))
+        if (host == null || !origin.equalsIgnoreCase(request.getScheme() + "://" + host)) {
             throw new AuthService.AuthError(403, "Nguồn yêu cầu không được phép.");
+        }
     }
+
     private ResponseCookie cookie(String token, HttpServletRequest request) {
         return ResponseCookie.from(AuthService.COOKIE, token)
-                .httpOnly(true).secure(request.isSecure() || publicUrl.startsWith("https://"))
+                .httpOnly(true).secure(request.isSecure())
                 .sameSite("Lax").path("/")
                 .maxAge(token.isEmpty() ? Duration.ZERO : AuthService.SESSION_LIFETIME).build();
     }

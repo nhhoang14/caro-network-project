@@ -41,7 +41,13 @@ final class LegacyMigration {
         String key = "embedded-moves-v2";
         if (mongo.findById(key, MigrationState.class, "schema_migrations") == null) {
             migrateLegacyIdentityData();
-            migrateMovesInDatabase(mongo.findAll(Match.class));
+            List<Match> matches = mongo.findAll(Match.class);
+            String backfill = "user-details-backfill-v1";
+            if (mongo.findById(backfill, MigrationState.class, "schema_migrations") == null) {
+                rebuildUserDetails(matches);
+                mongo.save(new MigrationState(backfill), "schema_migrations");
+            }
+            migrateMovesInDatabase(matches);
             mongo.save(new MigrationState(key), "schema_migrations");
         }
         if (legacyFile == null || legacyFile.isBlank()) return;
@@ -68,9 +74,6 @@ final class LegacyMigration {
     private void loadLegacyMoves(List<Match> matches) {
         List<String> ids = matches.stream().map(match -> match.id).toList();
         Map<String, List<MatchMove>> moves = new HashMap<>();
-        for (LegacyMatchMoves legacy : mongo.find(Query.query(Criteria.where("_id").in(ids)),
-                LegacyMatchMoves.class, "matches"))
-            if (legacy.moves != null) moves.put(legacy.id, migrateMoves(legacy.moves));
         for (LegacyMatchDetails legacy : mongo.find(Query.query(Criteria.where("_id").in(ids)),
                 LegacyMatchDetails.class, "matchdetails"))
             if (legacy.moves != null) moves.put(legacy.id, migrateMoves(legacy.moves));
@@ -92,7 +95,6 @@ final class LegacyMigration {
     }
 
     private static List<MatchMove> orderedMoves(List<MatchMove> moves) {
-        if (moves == null || moves.isEmpty()) return List.of();
         List<MatchMove> ordered = new ArrayList<>(moves.size());
         for (int i = 0; i < moves.size(); i++) ordered.add(new MatchMove(i + 1, moves.get(i).index()));
         return List.copyOf(ordered);
@@ -177,10 +179,6 @@ final class LegacyMigration {
             mongo.save(new Match(legacy.id, legacy.roomId, players, winnerId, legacy.reason,
                     migrateMoves(legacy.moves), legacy.at));
         }
-        if (mongo.findById("user-details-backfill-v1", MigrationState.class, "schema_migrations") == null) {
-            rebuildUserDetails();
-            mongo.save(new MigrationState("user-details-backfill-v1"), "schema_migrations");
-        }
     }
 
     private void ensureLegacyUser(String userId, String name) {
@@ -196,7 +194,7 @@ final class LegacyMigration {
         if (mongo.findById(userId, UserDetail.class) == null) mongo.insert(new UserDetail(userId));
     }
 
-    private void rebuildUserDetails() {
+    private void rebuildUserDetails(List<Match> matches) {
         Map<String, UserDetail> details = new HashMap<>();
         for (UserDetail detail : mongo.findAll(UserDetail.class)) {
             detail.totalGames = 0;
@@ -205,7 +203,7 @@ final class LegacyMigration {
             detail.draws = 0;
             details.put(detail.userId, detail);
         }
-        for (Match match : mongo.findAll(Match.class)) {
+        for (Match match : matches) {
             for (String userId : userIds(match)) {
                 UserDetail detail = details.computeIfAbsent(userId, UserDetail::new);
                 applyResult(detail, userId, match);
@@ -240,8 +238,7 @@ final class LegacyMigration {
                     players.add(new MatchPlayer(id, null, false));
                 }
             }
-            String winnerId = match.winner;
-            mongo.insert(new Match(match.id, match.roomId, players, winnerId, match.reason,
+            mongo.insert(new Match(match.id, match.roomId, players, match.winner, match.reason,
                     migrateMoves(match.moves), match.at));
         }
     }
@@ -276,18 +273,12 @@ final class LegacyMigration {
     }
 
     private static class LegacyMoveDocument {
-        @Id public String id;
         public String matchId;
         public int sequence;
         public int index;
     }
 
     private static class LegacyMatchDetails {
-        @Id public String id;
-        public List<LegacyStoredMove> moves;
-    }
-
-    private static class LegacyMatchMoves {
         @Id public String id;
         public List<LegacyStoredMove> moves;
     }

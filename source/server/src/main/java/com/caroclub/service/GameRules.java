@@ -34,11 +34,7 @@ public final class GameRules {
         return List.of();
     }
 
-    public static int chooseBotMove(List<String> board) {
-        return chooseBotMove(board, "O");
-    }
-
-    /** A lightweight practice opponent: win, block, then develop nearby lines. */
+    // thuật toán bot chọn nước đi
     public static int chooseBotMove(List<String> board, String symbol) {
         String botSymbol = symbol == null ? "O" : symbol;
         String opponent = "X".equals(botSymbol) ? "O" : "X";

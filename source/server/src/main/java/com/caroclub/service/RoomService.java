@@ -18,18 +18,15 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ArrayBlockingQueue;
-import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
-import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
@@ -43,32 +40,21 @@ public class RoomService {
     private final CommandRouter commands = new CommandRouter(this, game, queue);
     private final StatsService stats;
     private StatsService.Snapshot published;
-    private final LongSupplier clock;
     private static final ObjectMapper WIRE_JSON = new ObjectMapper();
-    private final Executor deliveryExecutor;
+    private final ExecutorService deliveryExecutor = Executors.newVirtualThreadPerTaskExecutor();
     private final Map<String, OutboundConnection> deliveries = new LinkedHashMap<>();
     private final SecureRandom random = new SecureRandom();
     private final Map<String, User> sessions = new LinkedHashMap<>();
     private final Map<String, User> accountUsers = new LinkedHashMap<>();
     private final Map<String, Room> rooms = new LinkedHashMap<>();
-    private final Executor historyExecutor;
+    private final ExecutorService historyExecutor = newHistoryExecutor();
 
-    // Written only while holding the state lock. Dispatch and MongoDB work happen after release.
     private Set<OutboundConnection> outbound;
     private List<Runnable> writes;
 
-    @Autowired
     public RoomService(StatsService stats) {
-        this(stats, System::currentTimeMillis, Executors.newVirtualThreadPerTaskExecutor(), newHistoryExecutor());
-    }
-
-    private RoomService(StatsService stats, LongSupplier clock, Executor deliveryExecutor,
-            Executor historyExecutor) {
         this.stats = stats;
         this.published = stats.snapshot();
-        this.clock = clock;
-        this.deliveryExecutor = deliveryExecutor;
-        this.historyExecutor = historyExecutor;
     }
 
     private static ExecutorService newHistoryExecutor() {
@@ -97,18 +83,16 @@ public class RoomService {
 
     @PreDestroy
     public void destroy() {
-        if (historyExecutor instanceof ExecutorService writer) {
-            writer.shutdown();
-            try {
-                if (!writer.awaitTermination(10, TimeUnit.SECONDS))
-                    log.warn("Chưa hoàn tất lưu lịch sử khi dừng server.");
-            } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
-        }
-        if (deliveryExecutor instanceof ExecutorService sender) sender.shutdownNow();
+        historyExecutor.shutdown();
+        try {
+            if (!historyExecutor.awaitTermination(10, TimeUnit.SECONDS))
+                log.warn("Chưa hoàn tất lưu lịch sử khi dừng server.");
+        } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        deliveryExecutor.shutdownNow();
     }
 
     long now() {
-        return clock.getAsLong();
+        return System.currentTimeMillis();
     }
 
     public record Connected(User user, String connectionId) {}
@@ -125,7 +109,7 @@ public class RoomService {
 
     private Connected connectLocked(String token, Consumer<byte[]> send, Runnable close, AuthService.AccountView account) {
         String accountUserId = account == null ? null : account.id();
-        // An authenticated identity is selected only by the verified account, never a guest token.
+
         User user = accountUserId == null ? sessions.get(token) : accountUsers.get(accountUserId);
         if (user == null || !Objects.equals(accountUserId, user.accountUserId)) {
             if (sessions.size() >= 1000) throw new IllegalStateException("Server đang đầy. Vui lòng thử lại sau.");
@@ -134,23 +118,21 @@ public class RoomService {
             sessions.put(user.token, user);
             if (accountUserId != null) {
                 user.id = user.accountUserId = accountUserId;
-                user.username = account.username();
                 user.name = account.name() == null || account.name().isBlank() ? account.username() : account.name();
                 accountUsers.put(accountUserId, user);
             }
         }
-        // Expire the old seat before marking the user online, even before the next tick.
+
         if (!user.online() && user.roomId != null && now() - user.lastSeen >= RECONNECT_MS)
             leave(user);
         String connectionId = UUID.randomUUID().toString();
         user.connections.add(connectionId);
         OutboundConnection connection = new OutboundConnection(send, close);
         deliveries.put(connectionId, connection);
-        user.lastSeen = now();
         var welcome = map("type", "welcome", "id", user.id, "name", user.name, "token", user.token, "serverTime", now(),
                 "profileToken", null, "profileId", user.id, "boardSize", GameRules.SIZE);
         enqueue(connection, () -> encode(welcome));
-        Room room = rooms.get(user.roomId);
+        Room room = roomOf(user);
         if (room != null) {
             if (!room.bot && "playing".equals(room.status)
                     && room.remaining != null && room.players.stream().allMatch(User::online)) {
@@ -161,10 +143,6 @@ public class RoomService {
         lobby();
         stats(user);
         return new Connected(user, connectionId);
-    }
-
-    public synchronized int roomCount() {
-        return rooms.size();
     }
 
     User account(String id) { return accountUsers.get(id); }
@@ -273,12 +251,12 @@ public class RoomService {
     }
 
     boolean inPvpRoom(User user) {
-        Room room = rooms.get(user.roomId);
+        Room room = roomOf(user);
         return room != null && !room.bot;
     }
 
     void clearBotRoom(User user) {
-        Room room = rooms.get(user.roomId);
+        Room room = roomOf(user);
         if (room != null && room.bot) {
             rooms.remove(room.id);
             user.roomId = null;
@@ -332,19 +310,13 @@ public class RoomService {
     }
 
     void practice(User user) {
-        if (inPvpRoom(user)) {
+        Room room = roomOf(user);
+        if (room != null && !room.bot) {
             error(user, "Hãy rời phòng hiện tại trước.");
             return;
         }
         queue.cancel(user);
-        Room existing = rooms.get(user.roomId);
-        if (existing != null && existing.bot) {
-            game.reset(existing);
-            broadcast(existing);
-            lobby();
-            return;
-        }
-        Room room = createRoom(user);
+        if (room == null) room = createRoom(user);
         if (room == null) {
             error(user, "Đã đạt giới hạn 100 phòng.");
             return;
@@ -416,13 +388,11 @@ public class RoomService {
 
     private void disconnectLocked(User user, String connectionId) {
         if (!user.connections.remove(connectionId)) return;
-        OutboundConnection connection = deliveries.remove(connectionId);
-        connection.discard();
+        deliveries.remove(connectionId).discard();
+        if (user.online()) return;
         user.lastSeen = now();
-        if (user.online())
-            return;
         queue.disconnect(user);
-        Room room = rooms.get(user.roomId);
+        Room room = roomOf(user);
         if (room != null) {
             if (!room.bot && "playing".equals(room.status)
                     && room.deadline != null && !game.expireTurn(room)) {

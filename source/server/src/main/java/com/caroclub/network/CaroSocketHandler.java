@@ -37,40 +37,60 @@ public class CaroSocketHandler extends TextWebSocketHandler {
     }
 
     public CaroSocketHandler(RoomService service, ObjectMapper json, AuthService auth) {
-        this.service = service; this.json = json; this.auth = auth;
+        this.service = service;
+        this.json = json;
+        this.auth = auth;
     }
 
-    @Override public void afterConnectionEstablished(WebSocketSession session) {
+    @Override
+    public void afterConnectionEstablished(WebSocketSession session) {
         Client client = new Client();
         client.socket = new ConcurrentWebSocketSessionDecorator(session, 10_000, 262_144);
         client.authToken = AuthService.cookieToken(session.getHandshakeHeaders().getFirst("Cookie"));
         clients.put(session.getId(), client);
     }
+
     private void send(Client client, byte[] payload) {
         try {
-            if (client.socket.isOpen()) client.socket.sendMessage(new TextMessage(payload));
-        } catch (IOException e) { close(client, CloseStatus.SERVER_ERROR); }
+            if (client.socket.isOpen())
+                client.socket.sendMessage(new TextMessage(payload));
+        } catch (IOException e) {
+            close(client, CloseStatus.SERVER_ERROR);
+        }
     }
+
     private void close(Client client, CloseStatus status) {
-        try { if (client.socket.isOpen()) client.socket.close(status); }
-        catch (IOException ignored) {}
+        try {
+            if (client.socket.isOpen())
+                client.socket.close(status);
+        } catch (IOException ignored) {
+        }
     }
-    @Override protected void handleTextMessage(WebSocketSession session, TextMessage message) throws IOException {
+
+    @Override
+    protected void handleTextMessage(WebSocketSession session, TextMessage message) throws IOException {
         Client client = clients.get(session.getId());
-        if (client == null) return;
+        if (client == null)
+            return;
         try {
             JsonNode data = json.readTree(message.getPayload());
             if (client.connected == null) {
-                if (!"hello".equals(data.path("type").asText())) { close(client, POLICY); return; }
-                String token = data.path("token").isTextual() ? data.path("token").asText() : null;
+                if (!"hello".equals(data.path("type").asText())) {
+                    close(client, POLICY);
+                    return;
+                }
+                String token = data.path("token").textValue();
                 AuthService.AccountView account = auth.fromToken(client.authToken);
-                if (account == null) client.authToken = null;
+                if (account == null)
+                    client.authToken = null;
                 client.connected = service.connect(token, payload -> send(client, payload),
                         () -> close(client, CloseStatus.SESSION_NOT_RELIABLE), account);
-                if (!session.isOpen()) service.disconnect(client.connected.user(), client.connected.connectionId());
+                if (!session.isOpen())
+                    service.disconnect(client.connected.user(), client.connected.connectionId());
             } else {
                 if (client.authToken != null && !auth.isActive(client.authToken)) {
-                    close(client, new CloseStatus(4003, "Session expired")); return;
+                    close(client, new CloseStatus(4003, "Session expired"));
+                    return;
                 }
                 service.handle(client.connected.user(), data);
             }
@@ -79,33 +99,54 @@ public class CaroSocketHandler extends TextWebSocketHandler {
             send(client, json.writeValueAsBytes(Map.of("type", "error", "message", "Không thể xử lý yêu cầu.")));
         }
     }
-    @Override protected void handlePongMessage(WebSocketSession session, PongMessage message) {
+
+    @Override
+    protected void handlePongMessage(WebSocketSession session, PongMessage message) {
         Client client = clients.get(session.getId());
-        if (client != null) client.alive = true;
+        if (client != null)
+            client.alive = true;
     }
-    @Override public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
+
+    @Override
+    public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
         Client client = clients.remove(session.getId());
-        if (client != null && client.connected != null) service.disconnect(client.connected.user(), client.connected.connectionId());
+        if (client != null && client.connected != null)
+            service.disconnect(client.connected.user(), client.connected.connectionId());
     }
-    @Override public void handleTransportError(WebSocketSession session, Throwable error) {
+
+    @Override
+    public void handleTransportError(WebSocketSession session, Throwable error) {
         Client client = clients.get(session.getId());
-        if (client != null) close(client, CloseStatus.SERVER_ERROR);
+        if (client != null)
+            close(client, CloseStatus.SERVER_ERROR);
     }
+
     @Scheduled(fixedDelay = 15_000)
     public void heartbeat() {
         for (Client client : clients.values()) {
             if (client.connected != null && client.authToken != null && !auth.isActive(client.authToken)) {
-                close(client, new CloseStatus(4003, "Session expired")); continue;
+                close(client, new CloseStatus(4003, "Session expired"));
+                continue;
             }
-            if (!client.alive) { close(client, CloseStatus.SESSION_NOT_RELIABLE); continue; }
+            if (!client.alive) {
+                close(client, CloseStatus.SESSION_NOT_RELIABLE);
+                continue;
+            }
             client.alive = false;
-            try { if (client.socket.isOpen()) client.socket.sendMessage(new PingMessage()); }
-            catch (IOException e) { close(client, CloseStatus.SERVER_ERROR); }
+            try {
+                if (client.socket.isOpen())
+                    client.socket.sendMessage(new PingMessage());
+            } catch (IOException e) {
+                close(client, CloseStatus.SERVER_ERROR);
+            }
         }
     }
+
     public void closeForSession(String token) {
-        if (token == null) return;
+        if (token == null)
+            return;
         for (Client client : clients.values())
-            if (token.equals(client.authToken)) close(client, new CloseStatus(4003, "Logged out"));
+            if (token.equals(client.authToken))
+                close(client, new CloseStatus(4003, "Logged out"));
     }
 }

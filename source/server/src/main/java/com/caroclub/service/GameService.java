@@ -188,7 +188,6 @@ final class GameService {
         if (room.drawOfferedBy == null || room.drawOfferedBy.equals(user.id))
             return;
         if (accept) {
-            room.drawOfferedBy = null;
             finish(room, null, "agreement", List.of());
             rooms.broadcast(room);
             rooms.lobby();
