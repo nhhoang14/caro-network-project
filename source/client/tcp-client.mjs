@@ -19,6 +19,7 @@ const socket = net.createConnection({ port: TCP_PORT, host: TCP_HOST }, () => {
 let currentRoom = null;
 let leftRoomId = null;
 let onlineUsers = [];
+let leaderboardPending = false;
 let seenMessages = new Set();
 let myUserId = null;
 let myName = "Người chơi";
@@ -92,6 +93,11 @@ function handleMessage(msg) {
     if (!currentRoom) {
       console.log(`[Sảnh chờ] Đang online: ${msg.online} | Đang tìm trận: ${msg.matching || 0}`);
     }
+  } else if (msg.type === "stats") {
+    if (leaderboardPending) {
+      leaderboardPending = false;
+      printLeaderboard(msg.leaderboard || []);
+    }
   } else if (msg.type === "invitation") {
     console.log(`\n🔔 [LỜI MỜI THÁCH ĐẤU]`);
     console.log(`   Từ người chơi: ${msg.fromName} (ID: ${msg.fromId})`);
@@ -135,6 +141,20 @@ function printOnlineUsers() {
     console.log(`  ${user.name}${me} | ${USER_STATUS[user.status] || user.status} | ID: ${user.id}`);
   }
   console.log("Mời thi đấu: invite <id_người>");
+}
+
+function printLeaderboard(scores) {
+  console.log("\nBẢNG XẾP HẠNG:");
+  if (!scores.length) {
+    console.log("Chưa có dữ liệu xếp hạng.");
+    return;
+  }
+  scores.forEach((score, index) => {
+    console.log(
+      `${String(index + 1).padStart(2, "0")}. ${score.name} | ${score.score} điểm | ` +
+      `${score.wins}T ${score.draws}H ${score.losses}B | ${score.played} trận`,
+    );
+  });
 }
 
 function renderBoard(room) {
@@ -200,6 +220,7 @@ DANH SÁCH LỆNH CONSOLE TCP:
   rematch             : Đề nghị chơi lại
   leave               : Rời phòng
   list                : Xem danh sách người chơi online
+  leaderboard         : Xem bảng xếp hạng
   invite <id_người>   : Mời người chơi khác thi đấu
   accept <id_lời_mời> : Đồng ý lời mời thách đấu
   decline <id_lời_mời>: Từ chối lời mời thách đấu
@@ -273,6 +294,9 @@ rl.on("line", (line) => {
     send({ type: "leave" });
   } else if (cmd === "list") {
     printOnlineUsers();
+  } else if (cmd === "leaderboard") {
+    leaderboardPending = true;
+    send({ type: "stats" });
   } else if (cmd === "invite") {
     if (parts[1]) send({ type: "invite", targetUserId: parts[1], name: myName });
     else console.log("Cú pháp: invite <user_id>");

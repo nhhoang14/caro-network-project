@@ -19,18 +19,16 @@ final class RoomViewFactory {
         return result;
     }
 
+    static List<Map<String, Object>> players(Room room) {
+        List<Map<String, Object>> players = new ArrayList<>(2);
+        room.players.forEach(player -> players.add(map(
+                "id", player.id, "name", player.name, "online", player.online())));
+        if (room.bot) players.add(map("id", "bot", "name", "Caro Bot", "online", true));
+        return players;
+    }
+
     static Map<String, Object> snapshot(Room room, long serverTime) {
-        List<Map<String, Object>> players;
-        if (room.finalPlayers != null) {
-            players = room.finalPlayers;
-        } else {
-            players = new ArrayList<>(room.players.stream()
-                    .map(player -> map("id", player.id, "name", player.name, "online", player.online()))
-                    .toList());
-            if (room.bot) {
-                players.add(map("id", "bot", "name", "Caro Bot", "online", true));
-            }
-        }
+        var players = room.finalPlayers == null ? players(room) : room.finalPlayers;
         return map("id", room.id, "round", room.round, "size", GameRules.SIZE, "bot", room.bot,
                 "board", room.board, "status", room.status, "turn", room.turn,
                 "players", players, "moves", room.moves, "winner", room.winner, "line", room.line,

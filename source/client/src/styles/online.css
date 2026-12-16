@@ -245,11 +245,6 @@
   padding: 6px 14px;
   height: auto;
 }
-.qr-invite {
-  position: relative;
-  text-align: center;
-  margin: 15px 0 4px;
-}
 .invite-group {
   display: flex;
   flex-direction: column;
@@ -260,79 +255,11 @@
 .invite-group .invite-code {
   margin: 0 0 8px;
 }
-.invite-group .qr-invite {
+.room-code-help {
   margin: 0;
-}
-.qr-invite h3 {
-  font-size: 12px;
-  font-weight: 550;
-  margin-bottom: 12px;
-  color: white;
-}
-.invite-qr {
-  display: block;
-  width: 192px;
-  height: 192px;
-  max-width: 100%;
-  margin: 0 auto 12px;
-  border-radius: 10px;
-  background: var(--surface);
-  image-rendering: pixelated;
-}
-.qr-invite label {
-  display: block;
-  text-align: left;
-  font-size: 10px;
-  margin-bottom: 6px;
   color: #e7f3ff;
-}
-.qr-invite select {
-  width: 100%;
-  border: 1px solid rgb(255 255 255 / 50%);
-  padding: 7px 6px;
-  margin-bottom: 10px;
-  color: white;
-  font: inherit;
   font-size: 10px;
-  background: #2178e8;
-  border-radius: 11px;
-}
-.qr-invite select option {
-  background: var(--surface);
-  color: #233b5b;
-}
-.qr-placeholder {
-  font-size: 10px;
-  line-height: 1.9;
-  margin-bottom: 12px;
-  padding: 15px 8px;
-  border-radius: var(--radius-sm);
-  color: #e7f3ff;
-  background: rgb(255 255 255 / 14%);
-}
-.invitation-banner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 18px;
-  padding: 18px 20px;
-  border: 1px solid #dcd2fb;
-  margin-bottom: 20px;
-  background: #edf5ff;
-  border-color: #d6e7fb;
-  border-radius: 20px;
-}
-.invitation-banner strong {
-  display: block;
-  font-size: 13px;
   line-height: 1.6;
-  color: #2775cd;
-}
-.invitation-banner p {
-  font-size: 10px;
-  line-height: 1.8;
-  margin-top: 5px;
-  color: #7d98ba;
 }
 .online-gate-card {
   min-height: 560px;
@@ -486,9 +413,9 @@
 }
 .online-waiting-side > .connect-card {
   display: flex;
-  flex: 1;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: flex-start;
+  min-height: 0;
 }
 .connect-card .button.white {
   color: #0875df;

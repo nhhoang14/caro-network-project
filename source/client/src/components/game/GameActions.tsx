@@ -34,11 +34,6 @@ export default function GameActions({ room, me, send, onResign, onUndo }: Props)
               <Icon name="undo" size={17} />
               {opponentRequestedRematch ? "Đồng ý" : rematchRequested ? "Đang chờ…" : "Đấu lại"}
             </button>
-            {opponentRequestedRematch && (
-              <button type="button" className="text-button" onClick={() => send({ type: "rematchDecline" })}>
-                Từ chối
-              </button>
-            )}
             <button type="button" className="text-button resign" onClick={() => send({ type: "leave" })}>
               <Icon name="exit" size={17} /> Thoát
             </button>

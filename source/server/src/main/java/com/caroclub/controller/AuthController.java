@@ -2,7 +2,8 @@ package com.caroclub.controller;
 
 import com.caroclub.service.AuthService;
 import com.caroclub.util.ConnectionPolicy;
-import com.caroclub.websocket.CaroSocketHandler;
+import com.caroclub.network.CaroSocketHandler;
+import com.caroclub.network.TcpServer;
 
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Duration;
@@ -27,14 +28,22 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
     private final AuthService auth;
     private final CaroSocketHandler sockets;
+    private final TcpServer tcp;
     private final String publicUrl;
-    public AuthController(AuthService auth, CaroSocketHandler sockets, @Value("${caro.public-url:}") String publicUrl) {
+    public AuthController(AuthService auth, CaroSocketHandler sockets, TcpServer tcp, @Value("${caro.public-url:}") String publicUrl) {
         this.auth = auth;
         this.sockets = sockets;
+        this.tcp = tcp;
         this.publicUrl = ConnectionPolicy.normalizePublicUrl(publicUrl);
     }
     public record Credentials(String username, String password) {}
     public record AuthState(AuthService.AccountView account) {}
+
+    private void revoke(String token) {
+        auth.logout(token);
+        sockets.closeForSession(token);
+        tcp.closeForSession(token);
+    }
 
     private void checkRequest(HttpServletRequest request, String requestedBy) {
         if (!"1".equals(requestedBy)) throw new AuthService.AuthError(403, "Yêu cầu không hợp lệ.");
@@ -59,8 +68,7 @@ public class AuthController {
             @CookieValue(name = AuthService.COOKIE, required = false) String previousToken) {
         checkRequest(request, requestedBy);
         AuthService.LoginResult result = auth.register(credentials.username(), credentials.password());
-        auth.logout(previousToken);
-        sockets.closeForSession(previousToken);
+        revoke(previousToken);
         return ResponseEntity.status(HttpStatus.CREATED).header(HttpHeaders.CACHE_CONTROL, "no-store")
                 .header(HttpHeaders.SET_COOKIE, cookie(result.token(), request).toString())
                 .body(new AuthState(result.account()));
@@ -71,8 +79,7 @@ public class AuthController {
             @CookieValue(name = AuthService.COOKIE, required = false) String previousToken) {
         checkRequest(request, requestedBy);
         AuthService.LoginResult result = auth.login(credentials.username(), credentials.password(), request.getRemoteAddr());
-        auth.logout(previousToken);
-        sockets.closeForSession(previousToken);
+        revoke(previousToken);
         return ResponseEntity.ok().header(HttpHeaders.CACHE_CONTROL, "no-store")
                 .header(HttpHeaders.SET_COOKIE, cookie(result.token(), request).toString())
                 .body(new AuthState(result.account()));
@@ -81,8 +88,7 @@ public class AuthController {
             @RequestHeader(value = "X-Caro-Request", required = false) String requestedBy,
             @CookieValue(name = AuthService.COOKIE, required = false) String token) {
         checkRequest(request, requestedBy);
-        auth.logout(token);
-        sockets.closeForSession(token);
+        revoke(token);
         return ResponseEntity.noContent().header(HttpHeaders.CACHE_CONTROL, "no-store")
                 .header(HttpHeaders.SET_COOKIE, cookie("", request).toString()).build();
     }

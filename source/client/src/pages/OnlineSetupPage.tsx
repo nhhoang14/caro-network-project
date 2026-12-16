@@ -5,7 +5,6 @@ import type { Account, SendCommand } from "../types";
 
 type Props = {
   account: Account | null;
-  invitedRoom?: string;
   onlineCount: number;
   matchingCount: number;
   matching: boolean;
@@ -19,7 +18,6 @@ const roomPattern = /^[A-F0-9]{6}$/;
 
 export default function OnlineSetupPage({
   account,
-  invitedRoom,
   onlineCount,
   matchingCount,
   matching,
@@ -28,7 +26,7 @@ export default function OnlineSetupPage({
   onLogin,
   choosePractice,
 }: Props) {
-  const [code, setCode] = useState(() => invitedRoom?.slice(0, 6) ?? "");
+  const [code, setCode] = useState("");
   const canEnter = connected && !matching;
 
   function enterRoom(roomId?: string) {
@@ -64,20 +62,6 @@ export default function OnlineSetupPage({
 
   return (
     <>
-      {invitedRoom && roomPattern.test(invitedRoom) && (
-        <section className="invitation-banner" aria-label="Lời mời vào phòng">
-          <div>
-            <strong>Bạn được mời vào phòng #{invitedRoom}</strong>
-            <p>
-              Tham gia phòng với tài khoản <strong>{account.name}</strong> (@{account.username}).
-            </p>
-          </div>
-          <Button disabled={!canEnter} onClick={() => enterRoom(invitedRoom)}>
-            Vào phòng
-          </Button>
-        </section>
-      )}
-
       <div className="game-layout online-setup-layout">
         <section className="online-entry-grid" aria-label="Chọn cách đấu online">
           <article className="online-setup-card matchmaking-setup-card">

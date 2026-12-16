@@ -30,7 +30,6 @@ export default defineConfig({
           });
         },
       },
-      "/health": `http://localhost:${backendPort}`,
     },
   },
 });

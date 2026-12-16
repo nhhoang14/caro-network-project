@@ -4,24 +4,22 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "concurrently -k \"npm run dev:server\" \"npm run dev:client:wait\"",
+    "dev": "concurrently -k \"npm run dev:server\" \"npm run dev:client\"",
     "dev:client": "vite --config client/vite.config.ts",
-    "dev:client:wait": "node scripts/wait-for-server.mjs && npm run dev:client",
     "dev:server": "node scripts/start-server.mjs",
     "build": "tsc --noEmit -p client/tsconfig.json && vite build --config client/vite.config.ts",
     "start": "npm run build && node scripts/start-server.mjs",
-    "check": "npm run build && mvn -f server/pom.xml compile",
+    "test": "mvn -f server/pom.xml test",
+    "check": "npm run build && npm test",
     "tcp": "node client/tcp-client.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.0",
-    "qrcode": "^1.5.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
-    "@types/qrcode": "^1.5.6",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^4.3.4",

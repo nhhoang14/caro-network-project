@@ -10,10 +10,7 @@ export function useGame(
   notify: (message: string) => void,
 ) {
   const { onlineRoom, userId, boardSize, connection, send } = socket;
-  const [invitedRoom] = useState(() => new URLSearchParams(location.search).get("room")?.toUpperCase());
-  const [playMode, setPlayMode] = useState<PlayMode>(() =>
-    invitedRoom === undefined ? "practice" : "online",
-  );
+  const [playMode, setPlayMode] = useState<PlayMode>("practice");
   const practiceRequested = useRef(false);
   const name = account?.name || "Khách";
   const isOnline = Boolean(onlineRoom && !onlineRoom.bot);
@@ -94,7 +91,6 @@ export function useGame(
     me,
     isOnline,
     playMode,
-    invitedRoom,
     chooseOnline,
     choosePractice,
     startPractice,

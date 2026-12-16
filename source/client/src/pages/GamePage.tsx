@@ -5,7 +5,7 @@ import GameResult from "../components/game/GameResult";
 import GameActions from "../components/game/GameActions";
 import MatchMovePanel from "../components/game/MatchMovePanel";
 import ChatPanel from "../components/online/ChatPanel";
-import InvitePanel from "../components/online/InvitePanel";
+import RoomCodePanel from "../components/online/RoomCodePanel";
 import { useReplay } from "../hooks/useReplay";
 import type { Account, Dialog, Room, SendCommand } from "../types";
 
@@ -54,7 +54,7 @@ function GamePage({ room, me, account, connected, clockOffset, send, notify, set
               <div>{account ? `${account.name} (@${account.username})` : "Khách"}</div>
             </div>
             <div className="invite-group">
-              <InvitePanel roomId={room.id} notify={notify} />
+              <RoomCodePanel roomId={room.id} />
             </div>
             <button className="button full leave-button" onClick={() => send({ type: "leave" })}>
               <Icon name="exit" size={15} />

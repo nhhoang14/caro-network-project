@@ -1,6 +1,6 @@
 package com.caroclub.config;
 
-import com.caroclub.websocket.CaroSocketHandler;
+import com.caroclub.network.CaroSocketHandler;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -17,7 +17,6 @@ public class SocketConfig implements WebSocketConfigurer {
         this.handler = handler;
     }
     @Override public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
-        // Allow connections from any origin for the LAN demo.
         registry.addHandler(handler, "/ws").setAllowedOriginPatterns("*");
     }
     @Bean public ServletServerContainerFactoryBean webSocketContainer() {

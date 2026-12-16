@@ -16,7 +16,7 @@ export type ClientCommand =
   | { type: "inviteResponse"; invitationId: string; accept: boolean }
   | { type: "drawOffer" }
   | { type: "drawResponse"; accept: boolean }
-  | { type: "resign" | "rematch" | "rematchDecline" | "leave" | "stats" };
+  | { type: "resign" | "rematch" | "leave" | "stats" };
 
 export type Invitation = {
   id: string;

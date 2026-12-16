@@ -1,4 +1,4 @@
-package com.caroclub.websocket;
+package com.caroclub.network;
 
 import com.caroclub.service.AuthService;
 import com.caroclub.service.RoomService;
@@ -31,11 +31,9 @@ public class CaroSocketHandler extends TextWebSocketHandler {
 
     private static final class Client {
         ConcurrentWebSocketSessionDecorator socket;
-        RoomService.Connected connected;
-        String authToken;
-        long windowStart = System.currentTimeMillis();
-        int count;
-        boolean alive = true;
+        volatile RoomService.Connected connected;
+        volatile String authToken;
+        volatile boolean alive = true;
     }
 
     public CaroSocketHandler(RoomService service, ObjectMapper json, AuthService auth) {
@@ -48,48 +46,37 @@ public class CaroSocketHandler extends TextWebSocketHandler {
         client.authToken = AuthService.cookieToken(session.getHandshakeHeaders().getFirst("Cookie"));
         clients.put(session.getId(), client);
     }
-    private void send(Client client, Object payload) {
+    private void send(Client client, byte[] payload) {
         try {
-            if (client.socket.isOpen()) client.socket.sendMessage(new TextMessage(json.writeValueAsString(payload)));
+            if (client.socket.isOpen()) client.socket.sendMessage(new TextMessage(payload));
         } catch (IOException e) { close(client, CloseStatus.SERVER_ERROR); }
     }
     private void close(Client client, CloseStatus status) {
         try { if (client.socket.isOpen()) client.socket.close(status); }
         catch (IOException ignored) {}
     }
-    @Override protected void handleTextMessage(WebSocketSession session, TextMessage message) {
+    @Override protected void handleTextMessage(WebSocketSession session, TextMessage message) throws IOException {
         Client client = clients.get(session.getId());
         if (client == null) return;
-        long now = System.currentTimeMillis();
-        if (now - client.windowStart > 1000) { client.windowStart = now; client.count = 0; }
-        if (++client.count > 30) { close(client, new CloseStatus(1008, "Rate limit")); return; }
         try {
             JsonNode data = json.readTree(message.getPayload());
             if (client.connected == null) {
                 if (!"hello".equals(data.path("type").asText())) { close(client, POLICY); return; }
                 String token = data.path("token").isTextual() ? data.path("token").asText() : null;
-                String profileToken = data.path("profileToken").isTextual() ? data.path("profileToken").asText() : null;
                 AuthService.AccountView account = auth.fromToken(client.authToken);
                 if (account == null) client.authToken = null;
                 client.connected = service.connect(token, payload -> send(client, payload),
-                        () -> close(client, new CloseStatus(4001, "Session opened elsewhere")), profileToken,
-                        account == null ? null : account.id(),
-                        account == null ? null : account.username(),
-                        account == null ? null : account.name());
+                        () -> close(client, CloseStatus.SESSION_NOT_RELIABLE), account);
+                if (!session.isOpen()) service.disconnect(client.connected.user(), client.connected.connectionId());
             } else {
-                if (client.authToken != null && auth.fromToken(client.authToken) == null) {
+                if (client.authToken != null && !auth.isActive(client.authToken)) {
                     close(client, new CloseStatus(4003, "Session expired")); return;
-                }
-                String type = data.path("type").asText("");
-                if (requiresAccount(type) && client.authToken == null) {
-                    send(client, Map.of("type", "error", "message", "Bạn cần đăng nhập tài khoản để tham gia đấu online."));
-                    return;
                 }
                 service.handle(client.connected.user(), data);
             }
         } catch (Exception e) {
             log.warn("WebSocket request failed", e);
-            send(client, Map.of("type", "error", "message", "Không thể xử lý yêu cầu."));
+            send(client, json.writeValueAsBytes(Map.of("type", "error", "message", "Không thể xử lý yêu cầu.")));
         }
     }
     @Override protected void handlePongMessage(WebSocketSession session, PongMessage message) {
@@ -107,7 +94,7 @@ public class CaroSocketHandler extends TextWebSocketHandler {
     @Scheduled(fixedDelay = 15_000)
     public void heartbeat() {
         for (Client client : clients.values()) {
-            if (client.authToken != null && auth.fromToken(client.authToken) == null) {
+            if (client.connected != null && client.authToken != null && !auth.isActive(client.authToken)) {
                 close(client, new CloseStatus(4003, "Session expired")); continue;
             }
             if (!client.alive) { close(client, CloseStatus.SESSION_NOT_RELIABLE); continue; }
@@ -120,9 +107,5 @@ public class CaroSocketHandler extends TextWebSocketHandler {
         if (token == null) return;
         for (Client client : clients.values())
             if (token.equals(client.authToken)) close(client, new CloseStatus(4003, "Logged out"));
-    }
-    static boolean requiresAccount(String type) {
-        return "create".equals(type) || "join".equals(type) || "match".equals(type)
-                || "cancelMatch".equals(type) || "invite".equals(type) || "inviteResponse".equals(type);
     }
 }

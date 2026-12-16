@@ -71,7 +71,6 @@ export type Score = {
   draws: number;
   losses: number;
   played: number;
-  avgOpponentScore: number;
   avgWinMoves: number;
   avgLossMoves: number;
 };

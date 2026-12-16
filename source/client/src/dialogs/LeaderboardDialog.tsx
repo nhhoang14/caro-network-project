@@ -11,9 +11,8 @@ export default function LeaderboardDialog({
   return (
     <>
       <p className="modal-description rank-description">
-        Xếp hạng theo 4 tiêu chí: <strong>1. Tổng điểm (Thắng: 1đ, Hòa: 0.5đ, Thua: 0đ)</strong> ↓ ·{" "}
-        <strong>2. TB điểm đối thủ</strong> ↓ · <strong>3. TB nước đi thắng</strong> ↑ ·{" "}
-        <strong>4. TB nước đi thua</strong> ↓.
+        Xếp hạng theo tổng điểm (thắng +1, hòa +0,5, thua −1; tối thiểu 0). Nếu bằng điểm, hệ thống dùng các tiêu chí
+        phụ để phân hạng.
       </p>
       {leaderboard.length ? (
         <div className="rank-table">
@@ -24,7 +23,6 @@ export default function LeaderboardDialog({
                 <th>Kỳ thủ</th>
                 <th>Tổng điểm</th>
                 <th>Thành tích (T-H-B)</th>
-                <th>TB điểm ĐT</th>
                 <th>TB nước thắng</th>
                 <th>TB nước thua</th>
               </tr>
@@ -32,7 +30,6 @@ export default function LeaderboardDialog({
             <tbody>
               {leaderboard.map((sc, index) => {
                 const isMe = sc.id === profileId;
-                const totalScore = typeof sc.score === "number" ? sc.score : sc.wins * 1.0 + sc.draws * 0.5;
                 const losses = sc.losses ?? sc.played - sc.wins - sc.draws;
 
                 return (
@@ -45,13 +42,12 @@ export default function LeaderboardDialog({
                       </div>
                     </td>
                     <td>
-                      <span>{totalScore.toFixed(1)} đ</span>
+                      <span>{sc.score.toFixed(1)} đ</span>
                     </td>
                     <td>
                       <span className="wins">{sc.wins}T</span> · <span className="draws">{sc.draws}H</span> ·{" "}
                       <span className="losses">{losses}B</span> ({sc.played})
                     </td>
-                    <td>{Number(sc.avgOpponentScore ?? 0).toFixed(1)} đ</td>
                     <td>{sc.avgWinMoves ? sc.avgWinMoves.toFixed(1) : "—"}</td>
                     <td>{sc.avgLossMoves ? sc.avgLossMoves.toFixed(1) : "—"}</td>
                   </tr>

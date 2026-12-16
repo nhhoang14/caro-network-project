@@ -1,10 +1,9 @@
 package com.caroclub.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import java.util.LinkedHashMap;
-import java.util.Map;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.UUID;
-import java.util.function.Consumer;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.Transient;
 import org.springframework.data.mongodb.core.index.Indexed;
@@ -18,9 +17,8 @@ public class User {
     @JsonIgnore public String passwordHash;
     public String name = "Người chơi";
 
-    @Transient @JsonIgnore public String token, roomId, role, accountUserId;
-    @Transient @JsonIgnore public String guestId = id;
-    @Transient @JsonIgnore public final Map<String, Connection> connections = new LinkedHashMap<>();
+    @Transient @JsonIgnore public String token, roomId, accountUserId;
+    @Transient @JsonIgnore public final Set<String> connections = new LinkedHashSet<>();
     @Transient @JsonIgnore public long lastSeen, lastChat = -1, lastDrawOffer = -1;
 
     public User() {}
@@ -30,13 +28,9 @@ public class User {
         this.username = username;
         this.passwordHash = passwordHash;
         this.name = name;
-        this.guestId = id;
     }
 
     public boolean online() {
         return !connections.isEmpty();
     }
-
-    /** Transport callbacks associated with one socket connection. */
-    public record Connection(Consumer<Object> send, Runnable close) {}
 }

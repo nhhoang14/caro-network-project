@@ -222,13 +222,6 @@
   footer {
     font-size: 8px;
   }
-  .invitation-banner {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .qr-invite h3 {
-    font-size: 13px;
-  }
   .online-gate-card {
     min-height: 430px;
     padding: 38px 24px;

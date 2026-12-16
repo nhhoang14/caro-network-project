@@ -69,7 +69,7 @@ export default function App() {
               >
                 <Icon name="link" size={20} />
                 <span>
-                  Đấu online<small>Tạo phòng, mời bạn bằng QR</small>
+                  Đấu online<small>Tạo phòng hoặc nhập mã phòng</small>
                 </span>
               </button>
             </div>
@@ -88,7 +88,6 @@ export default function App() {
           ) : playMode === "online" && !isOnline ? (
             <OnlineSetupPage
               account={account}
-              invitedRoom={game.invitedRoom}
               onlineCount={socket.onlineCount}
               matchingCount={socket.matchingCount}
               matching={socket.matching}
