@@ -119,7 +119,7 @@ public class CaroSocketHandler extends TextWebSocketHandler {
         for (Client client : clients.values())
             if (token.equals(client.authToken)) close(client, new CloseStatus(4003, "Logged out"));
     }
-    static boolean requiresAccount(String type) {
+    public static boolean requiresAccount(String type) {
         return "create".equals(type) || "join".equals(type) || "match".equals(type)
                 || "cancelMatch".equals(type) || "invite".equals(type) || "inviteResponse".equals(type)
                 || "spectate".equals(type);

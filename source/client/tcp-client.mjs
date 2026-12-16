@@ -18,6 +18,8 @@ let buffer = Buffer.alloc(0);
 let currentRoom = null;
 let myUserId = null;
 let myName = "Người chơi";
+let account = null;
+let helpShown = false;
 
 function send(payload) {
   const jsonStr = JSON.stringify(payload);
@@ -63,8 +65,17 @@ function handleMessage(msg) {
   if (msg.type === "welcome") {
     myUserId = msg.id;
     myName = msg.name || "Người chơi";
-    console.log(`[Chào mừng] Bạn đã đăng nhập thành công! ID: ${myUserId} | Tên: ${myName}`);
-    printHelp();
+    currentRoom = null;
+    console.log(`[Chào mừng] ID: ${myUserId} | Tên: ${myName} | ${account ? `Tài khoản: ${account}` : "Khách (chưa đăng nhập)"}`);
+    if (!account) console.log("👉 Gõ 'login <tài_khoản> <mật_khẩu>' để đấu online. Chưa có tài khoản thì đăng ký trên trang web.");
+    if (!helpShown) printHelp();
+    helpShown = true;
+  } else if (msg.type === "loggedIn") {
+    account = msg.username;
+    console.log(`[Tài khoản] Đăng nhập thành công: ${account}`);
+  } else if (msg.type === "loggedOut") {
+    account = null;
+    console.log("[Tài khoản] Đã đăng xuất.");
   } else if (msg.type === "renamed") {
     myName = msg.name;
     console.log(`[Thông báo] Bạn đã đổi tên thành công thành: ${myName}`);
@@ -133,6 +144,8 @@ function renderBoard(room) {
 function printHelp() {
   console.log(`
 DANH SÁCH LỆNH CONSOLE TCP:
+  login <tk> <mk>     : Đăng nhập (bắt buộc trước khi đấu online)
+  logout              : Đăng xuất
   name <tên>          : Đổi tên hiển thị
   match               : Tìm trận ngẫu nhiên
   cancel              : Hủy tìm trận
@@ -171,6 +184,13 @@ rl.on("line", (line) => {
 
   if (cmd === "help") {
     printHelp();
+  } else if (cmd === "login") {
+    // Giữ nguyên khoảng trắng bên trong mật khẩu.
+    const match = text.match(/^\S+\s+(\S+)\s+(.+)$/);
+    if (match) send({ type: "login", username: match[1], password: match[2] });
+    else console.log("Cú pháp: login <tài_khoản> <mật_khẩu>");
+  } else if (cmd === "logout") {
+    send({ type: "logout" });
   } else if (cmd === "name") {
     const newName = parts.slice(1).join(" ");
     if (newName) send({ type: "rename", name: newName });
