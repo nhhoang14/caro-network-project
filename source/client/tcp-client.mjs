@@ -20,6 +20,7 @@ let currentRoom = null;
 let myUserId = null;
 let myName = "Người chơi";
 let boardSize = 15;
+let helpShown = false;
 
 function send(payload) {
   try { socket.write(encodeFrame(payload)); }
@@ -67,8 +68,14 @@ function handleMessage(msg) {
     if (typeof msg.boardSize === "number" && msg.boardSize > 0) {
       boardSize = msg.boardSize;
     }
-    console.log(`[Chào mừng] Bạn đã đăng nhập thành công! ID: ${myUserId} | Tên: ${myName} | Bàn cờ: ${boardSize}x${boardSize}`);
-    printHelp();
+    currentRoom = null;
+    console.log(`[Chào mừng] ID: ${myUserId} | Tên: ${myName} | Bàn cờ: ${boardSize}x${boardSize}`);
+    if (!helpShown) printHelp();
+    helpShown = true;
+  } else if (msg.type === "loggedIn") {
+    console.log(`[Tài khoản] Đăng nhập thành công: ${msg.username}`);
+  } else if (msg.type === "loggedOut") {
+    console.log("[Tài khoản] Đã đăng xuất.");
   } else if (msg.type === "renamed") {
     myName = msg.name;
     console.log(`[Thông báo] Bạn đã đổi tên thành công thành: ${myName}`);
@@ -139,6 +146,8 @@ function renderBoard(room) {
 function printHelp() {
   console.log(`
 DANH SÁCH LỆNH CONSOLE TCP:
+  login <tk> <mk>     : Đăng nhập (cần có để đấu online; đăng ký trên trang web)
+  logout              : Đăng xuất
   name <tên>          : Đổi tên hiển thị
   practice            : Đấu luyện tập với Caro Bot
   undo                : Đi lại nước cờ (khi đấu với Bot)
@@ -179,6 +188,13 @@ rl.on("line", (line) => {
 
   if (cmd === "help") {
     printHelp();
+  } else if (cmd === "login") {
+    // Giữ nguyên khoảng trắng bên trong mật khẩu.
+    const match = text.match(/^\S+\s+(\S+)\s+(.+)$/);
+    if (match) send({ type: "login", username: match[1], password: match[2] });
+    else console.log("Cú pháp: login <tài_khoản> <mật_khẩu>");
+  } else if (cmd === "logout") {
+    send({ type: "logout" });
   } else if (cmd === "name") {
     const newName = parts.slice(1).join(" ");
     if (newName) send({ type: "rename", name: newName });
