@@ -12,8 +12,9 @@ export type Dialog =
   | "replay"
   | "rules"
   | "resign"
-  | "leave"
   | "practice"
   | "onlinePlayers"
   | "rename"
   | null;
+
+export type PlayMode = "practice" | "online";

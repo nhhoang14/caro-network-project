@@ -1,30 +1,17 @@
 import { useEffect, useState } from "react";
-import QRCode from "qrcode";
 
 type Origin = { url: string; label: string; kind: "lan" | "public" };
 const isLoopback = (host: string) =>
-  host === "localhost" ||
-  host.endsWith(".localhost") ||
-  host.startsWith("127.") ||
-  host === "[::1]";
-const isPrivate = (host: string) =>
-  /^10\.|^192\.168\.|^172\.(1[6-9]|2\d|3[01])\./.test(host);
+  host === "localhost" || host.endsWith(".localhost") || host.startsWith("127.") || host === "[::1]";
+const isPrivate = (host: string) => /^10\.|^192\.168\.|^172\.(1[6-9]|2\d|3[01])\./.test(host);
 
-export default function InvitePanel({
-  roomId,
-  notify,
-}: {
-  roomId: string;
-  notify: (text: string) => void;
-}) {
+export default function InvitePanel({ roomId, notify }: { roomId: string; notify: (text: string) => void }) {
   const [origins, setOrigins] = useState<Origin[]>([]);
   const [selected, setSelected] = useState("");
   const [qr, setQr] = useState("");
   const [loaded, setLoaded] = useState(false);
   const [qrError, setQrError] = useState(false);
-  const inviteUrl = selected
-    ? `${selected}/?room=${encodeURIComponent(roomId)}`
-    : "";
+  const inviteUrl = selected ? `${selected}/?room=${encodeURIComponent(roomId)}` : "";
 
   useEffect(() => {
     const controller = new AbortController();
@@ -47,7 +34,7 @@ export default function InvitePanel({
         if (item.kind === "lan") {
           try {
             const parsed = new URL(item.url);
-            const portPart = clientPort ? `:${clientPort}` : (parsed.port ? `:${parsed.port}` : "");
+            const portPart = clientPort ? `:${clientPort}` : parsed.port ? `:${parsed.port}` : "";
             const url = `${clientProtocol}//${parsed.hostname}${portPart}`;
             return { ...item, url };
           } catch {
@@ -56,10 +43,7 @@ export default function InvitePanel({
         }
         return item;
       });
-      if (
-        !isLoopback(location.hostname) &&
-        !adjusted.some((item) => item.url === location.origin)
-      ) {
+      if (!isLoopback(location.hostname) && !adjusted.some((item) => item.url === location.origin)) {
         adjusted.unshift({
           url: location.origin,
           label: "Địa chỉ đang mở",
@@ -86,12 +70,15 @@ export default function InvitePanel({
     setQr("");
     setQrError(false);
     if (inviteUrl) {
-      QRCode.toDataURL(inviteUrl, {
-        width: 256,
-        margin: 3,
-        errorCorrectionLevel: "M",
-        color: { dark: "#34264f", light: "#ffffff" },
-      })
+      import("qrcode")
+        .then(({ default: QRCode }) =>
+          QRCode.toDataURL(inviteUrl, {
+            width: 256,
+            margin: 3,
+            errorCorrectionLevel: "M",
+            color: { dark: "#34264f", light: "#ffffff" },
+          }),
+        )
         .then((value) => {
           if (active) setQr(value);
         })
@@ -122,13 +109,7 @@ export default function InvitePanel({
       <div className="qr-invite">
         <h3>Quét QR, vào chơi cùng nhau.</h3>
         {qr ? (
-          <img
-            className="invite-qr"
-            src={qr}
-            width={192}
-            height={192}
-            alt={`Mã QR vào phòng ${roomId}`}
-          />
+          <img className="invite-qr" src={qr} width={192} height={192} alt={`Mã QR vào phòng ${roomId}`} />
         ) : (
           <p className="qr-placeholder" role="status">
             {!loaded
@@ -143,11 +124,7 @@ export default function InvitePanel({
         {origins.length > 1 && (
           <>
             <label htmlFor="invite-origin">Địa chỉ kết nối</label>
-            <select
-              id="invite-origin"
-              value={selected}
-              onChange={(event) => setSelected(event.target.value)}
-            >
+            <select id="invite-origin" value={selected} onChange={(event) => setSelected(event.target.value)}>
               {origins.map((item) => (
                 <option value={item.url} key={item.url}>
                   {item.label} · {item.url}

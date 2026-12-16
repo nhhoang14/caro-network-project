@@ -1,16 +1,12 @@
 import type { OnlineUser, Room, Score, ServerMatch } from "./game";
 
-export type ConnectionStatus =
-  | "connecting"
-  | "online"
-  | "offline"
-  | "replaced";
+export type ConnectionStatus = "connecting" | "online" | "offline" | "replaced";
 
 export type ClientCommand =
   | { type: "practice"; name?: string }
-  | { type: "create"; name: string; roomId?: string }
-  | { type: "join"; name: string; roomId: string }
-  | { type: "match"; name: string }
+  | { type: "create"; name?: string }
+  | { type: "join"; name?: string; roomId: string }
+  | { type: "match"; name?: string }
   | { type: "cancelMatch" }
   | { type: "move"; index: number }
   | { type: "undo" }
@@ -61,3 +57,5 @@ export type ServerEvent =
   | { type: "drawOfferReceived"; fromName: string }
   | { type: "notice"; message: string }
   | { type: "error"; message: string };
+
+export type SendCommand = (command: ClientCommand) => boolean;

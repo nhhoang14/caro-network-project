@@ -1,5 +1,9 @@
-@import "./core.css";
+@import "./variables.css";
+@import "./reset.css";
+@import "./layout.css";
+@import "./buttons.css";
+@import "./board.css";
+@import "./online.css";
+@import "./history.css";
+@import "./dialogs.css";
 @import "./responsive.css";
-@import "./features.css";
-@import "./theme.css";
-@import "./ios.css";

@@ -1,0 +1,90 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  -webkit-font-smoothing: antialiased;
+  background:
+    radial-gradient(circle at 86% 2%, rgb(166 206 255 / 30%), transparent 34%),
+    radial-gradient(circle at 4% 58%, rgb(209 194 255 / 22%), transparent 32%), #f5f7fb;
+}
+button {
+  font: inherit;
+  border-radius: 9px;
+  border: 0;
+  cursor: pointer;
+  transition:
+    background 0.2s,
+    border-color 0.2s,
+    box-shadow 0.2s,
+    transform 0.2s;
+  -webkit-tap-highlight-color: transparent;
+}
+input {
+  font: inherit;
+  border-radius: 9px;
+  -webkit-tap-highlight-color: transparent;
+  min-width: 0;
+}
+a {
+  -webkit-tap-highlight-color: transparent;
+  color: inherit;
+  text-decoration: none;
+}
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.42;
+}
+button:focus-visible,
+a:focus-visible,
+input:focus-visible {
+  outline: 3px solid rgb(10 132 255 / 45%);
+  outline-offset: 3px;
+}
+button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.material-symbols-outlined {
+  display: inline-block;
+  font-family: "Material Symbols Outlined";
+  font-weight: normal;
+  font-style: normal;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: nowrap;
+  word-wrap: normal;
+  direction: ltr;
+  font-feature-settings: "liga";
+  -webkit-font-feature-settings: "liga";
+  -webkit-font-smoothing: antialiased;
+  flex-shrink: 0;
+  user-select: none;
+}
+h1 {
+  margin: 0;
+  font-weight: 700;
+  font-size: clamp(24px, 2.2vw, 32px);
+  line-height: 1.18;
+  letter-spacing: -1.4px;
+}
+h2,
+h3,
+p {
+  margin: 0;
+}
+input:focus {
+  outline: none;
+  border-color: #9b85ff;
+  box-shadow: 0 0 0 3px #a78eff25;
+}
+::selection {
+  background: #d3e8ff;
+}
+select {
+  font-family: inherit;
+}
+select:focus-visible {
+  outline: 3px solid rgb(10 132 255 / 45%);
+  outline-offset: 3px;
+}

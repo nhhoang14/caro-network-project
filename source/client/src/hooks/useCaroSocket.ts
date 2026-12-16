@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { reuseBoard } from "../lib/board";
 import type {
   ClientCommand,
   ConnectionStatus,
@@ -10,7 +11,7 @@ import type {
   ServerMatch,
 } from "../types";
 
-export function useCaroSocket(onError: (message: string) => void) {
+export function useCaroSocket(notify: (message: string) => void) {
   const [onlineRoom, setOnlineRoom] = useState<Room | null>(null);
   const [userId, setUserId] = useState("");
   const [connection, setConnection] = useState<ConnectionStatus>("connecting");
@@ -20,37 +21,44 @@ export function useCaroSocket(onError: (message: string) => void) {
   const [matching, setMatching] = useState(false);
   const [serverHistory, setServerHistory] = useState<ServerMatch[]>([]);
   const [leaderboard, setLeaderboard] = useState<Score[]>([]);
+  const [playerName, setPlayerName] = useState("");
   const [profileId, setProfileId] = useState("");
   const [boardSize, setBoardSize] = useState(15);
   const [clockOffset, setClockOffset] = useState(0);
   const [invitation, setInvitation] = useState<Invitation | null>(null);
   const [drawOfferFrom, setDrawOfferFrom] = useState<string | null>(null);
   const socket = useRef<WebSocket | null>(null);
-  const userIdRef = useRef("");
-  const errorHandler = useRef(onError);
+  const notifyRef = useRef(notify);
 
   useEffect(() => {
-    errorHandler.current = onError;
-  }, [onError]);
+    notifyRef.current = notify;
+  }, [notify]);
 
   const send = useCallback((command: ClientCommand) => {
     if (socket.current?.readyState !== WebSocket.OPEN) {
-      errorHandler.current("Đang mất kết nối tới server. Vui lòng thử lại sau ít giây.");
+      notifyRef.current("Đang mất kết nối tới server. Vui lòng thử lại sau ít giây.");
       return false;
     }
     socket.current.send(JSON.stringify(command));
     return true;
   }, []);
 
-  const reconnect = useCallback(() => socket.current?.close(), []);
+  const reconnect = useCallback(() => {
+    setConnection("connecting");
+    socket.current?.close();
+  }, []);
 
   const resetServerData = useCallback((clearProfile = false) => {
+    setInvitation(null);
+    setDrawOfferFrom(null);
+    setMatching(false);
+    setOnlineRoom(null);
+    setPlayerName("");
     setServerHistory([]);
     setLeaderboard([]);
     if (clearProfile) {
       setProfileId("");
-      setOnlineRoom(null);
-      setMatching(false);
+
       try {
         sessionStorage.removeItem("caro-session");
         sessionStorage.removeItem("caro-profile");
@@ -67,10 +75,12 @@ export function useCaroSocket(onError: (message: string) => void) {
     function connect() {
       if (disposed) return;
       setConnection("connecting");
-      const ws = new WebSocket(
-        `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`,
-      );
+      const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
       socket.current = ws;
+      let connectedId = "";
+      let welcomed = false;
+      let currentRound: string | undefined;
+      let leftRound: string | undefined;
       ws.onopen = () => {
         let token = null;
         let profileToken = null;
@@ -92,32 +102,49 @@ export function useCaroSocket(onError: (message: string) => void) {
           } catch {
             // Storage can be unavailable in hardened browsers.
           }
-          userIdRef.current = data.id;
+          connectedId = data.id;
           setUserId(data.id);
           setProfileId(data.profileId || "");
           if (typeof data.boardSize === "number" && data.boardSize > 0) {
             setBoardSize(data.boardSize);
           }
-          setConnection("online");
+          setPlayerName(data.name ?? "");
+          setInvitation(null);
+          welcomed = true;
           setClockOffset(data.serverTime - Date.now());
           setOnlineRoom(null);
+          setDrawOfferFrom(null);
         } else if (data.type === "lobby") {
+          // Server sends welcome, any restored room, then lobby, in that order.
+          if (welcomed) {
+            setConnection("online");
+            welcomed = false;
+          }
           setOnlineCount(data.online);
           setMatchingCount(data.matching || 0);
           if (data.users) setOnlineUsers(data.users);
         } else if (data.type === "room") {
+          // A forfeit can deliver the final snapshot of the round we just left.
+          if (leftRound && data.room.round === leftRound) return;
+          currentRound = data.room.round;
+          setMatching(false);
           if (typeof data.room.serverTime === "number") {
             setClockOffset(data.room.serverTime - Date.now());
           }
-          setOnlineRoom(data.room);
+          setOnlineRoom((previous) => reuseBoard(previous, data.room));
           const offererId = data.room.drawOfferedBy;
-          if (offererId && offererId !== userIdRef.current) {
+          if (offererId && offererId !== connectedId) {
             const offerer = data.room.players.find((player) => player.id === offererId);
             setDrawOfferFrom(offerer?.name || "Đối thủ");
           } else {
             setDrawOfferFrom(null);
           }
+        } else if (data.type === "renamed") {
+          setPlayerName(data.name);
+          notifyRef.current("Đã đổi tên thành công: " + data.name);
         } else if (data.type === "left") {
+          leftRound = currentRound;
+          currentRound = undefined;
           setOnlineRoom(null);
           setDrawOfferFrom(null);
         } else if (data.type === "matchmaking") {
@@ -135,7 +162,7 @@ export function useCaroSocket(onError: (message: string) => void) {
         } else if (data.type === "drawOfferReceived") {
           setDrawOfferFrom(data.fromName);
         } else if (data.type === "notice" || data.type === "error") {
-          errorHandler.current(data.message);
+          notifyRef.current(data.message);
         }
       };
       ws.onclose = (event) => {
@@ -160,6 +187,7 @@ export function useCaroSocket(onError: (message: string) => void) {
   }, []);
 
   return {
+    playerName,
     onlineRoom,
     userId,
     connection,
@@ -181,3 +209,5 @@ export function useCaroSocket(onError: (message: string) => void) {
     resetServerData,
   };
 }
+
+export type CaroSocket = ReturnType<typeof useCaroSocket>;

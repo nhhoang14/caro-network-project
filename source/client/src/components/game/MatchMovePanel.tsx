@@ -1,6 +1,7 @@
+import { position } from "../../lib/board";
 import { useEffect, useRef } from "react";
-import type { Move } from "../types";
-import { Icon } from "./GamePrimitives";
+import type { Move } from "../../types";
+import { Icon } from "../common/Icon";
 
 export default function MatchMovePanel({
   moves,
@@ -38,7 +39,7 @@ export default function MatchMovePanel({
           {moves.map((move, index) => {
             const step = move.step || index + 1;
             const symbol = step % 2 === 1 ? "X" : "O";
-            const position = `${String.fromCharCode(65 + (move.index % size))}${Math.floor(move.index / size) + 1}`;
+            const label = position(move.index, size);
             const isActive = currentStep === step;
             return (
               <button
@@ -50,7 +51,7 @@ export default function MatchMovePanel({
               >
                 <span className="match-move-step">{step}</span>
                 <span className={`match-move-stone stone-${symbol.toLowerCase()}`}>{symbol}</span>
-                <span className="match-move-position">{position}</span>
+                <span className="match-move-position">{label}</span>
               </button>
             );
           })}

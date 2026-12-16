@@ -1,4 +1,4 @@
-const materialSymbols: Record<string, string> = {
+const materialSymbols = {
   grid: "grid_view",
   rooms: "meeting_room",
   history: "history",
@@ -23,6 +23,7 @@ const materialSymbols: Record<string, string> = {
   bot: "smart_toy",
   eye: "visibility",
   shuffle: "shuffle",
+  user: "person",
   users: "groups",
   handshake: "handshake",
   edit: "edit",
@@ -34,14 +35,10 @@ const materialSymbols: Record<string, string> = {
   last: "last_page",
 };
 
-export function Icon({ name, size = 20 }: { name: string; size?: number }) {
+export function Icon({ name, size = 20 }: { name: keyof typeof materialSymbols; size?: number }) {
   return (
-    <span
-      className="material-symbols-outlined"
-      style={{ fontSize: size }}
-      aria-hidden="true"
-    >
-      {materialSymbols[name] || materialSymbols.grid}
+    <span className="material-symbols-outlined" style={{ fontSize: size }} aria-hidden="true">
+      {materialSymbols[name]}
     </span>
   );
 }
